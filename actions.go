@@ -67,8 +67,8 @@ func (a *app) addInputWith(text string, o engine.AddOptions) {
 			added++
 		}
 	}
-	for _, link := range later {
-		a.addURL(link, o)
+	if len(later) > 0 {
+		a.addURLs(later, o)
 	}
 	if added > 0 {
 		a.toast(msg.Added(added))
@@ -105,22 +105,35 @@ func links(text string) []string {
 	return out
 }
 
-// addURL adds a web link off the main thread: it may be a .torrent to
-// fetch first.
-func (a *app) addURL(link string, o engine.AddOptions) {
+// addURLs adds web links off the main thread, in order: one may be a
+// .torrent to fetch first.
+func (a *app) addURLs(links []string, o engine.AddOptions) {
 	c := a.c
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		_, err := a.eng.AddURL(ctx, link, o)
-		post(c, func() {
+		added, exists := 0, 0
+		var errs []error
+		for _, link := range links {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			_, err := a.eng.AddURL(ctx, link, o)
+			cancel()
 			switch {
 			case errors.Is(err, engine.ErrExists):
-				a.toast(msg.AlreadyAdded())
+				exists++
 			case err != nil:
-				a.toastErr(msg.CouldNotAdd(err.Error()))
+				errs = append(errs, err)
 			default:
-				a.toast(msg.Added(1))
+				added++
+			}
+		}
+		post(c, func() {
+			if exists > 0 {
+				a.toast(msg.AlreadyAdded())
+			}
+			if len(errs) > 0 {
+				a.toastErr(msg.CouldNotAdd(errs[len(errs)-1].Error()))
+			}
+			if added > 0 {
+				a.toast(msg.Added(added))
 			}
 			a.poke()
 		})

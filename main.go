@@ -71,6 +71,11 @@ func main() {
 			mygo.Shell.ShowItemInFolder(p)
 		}
 	}
+	a.open = func(p string) {
+		if p != "" {
+			mygo.Shell.OpenPath(p)
+		}
+	}
 	a.openURL = func(u string) { mygo.Shell.OpenExternal(u) }
 	a.chooseFile = func() []string {
 		files, _ := mygo.Dialog.Open(mygo.OpenDialogOptions{

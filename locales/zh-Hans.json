@@ -112,6 +112,7 @@
   "noTrackersYet": "还没有 Tracker 响应。",
   "none": "无",
   "notALink": "不是链接或种子文件：{text}",
+  "open": "打开",
   "openPage": "打开网页",
   "options": "选项",
   "optionsHint": "连接数、校验值和请求头用于网页链接；顺序和做种用于种子；限速对两者都有效。",

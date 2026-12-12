@@ -99,27 +99,38 @@ func segmentMap(st httpdl.Stats, n int) []cellState {
 	}
 	have := make([]int64, n)
 	active := make([]bool, n)
-	cell := float64(st.Size) / float64(n)
+	size, cells := st.Size, int64(n)
+	bound := func(i int64) int64 { return size * i / cells } // where cell i starts
+	cellOf := func(x int64) int64 {
+		i := min(x*cells/size, cells-1)
+		for i+1 < cells && bound(i+1) <= x {
+			i++
+		}
+		for i > 0 && bound(i) > x {
+			i--
+		}
+		return i
+	}
 	for _, sg := range st.Segments {
 		// The bytes start..pos are written.
 		for a, b := sg.Start, sg.Pos; a < b; {
-			i := min(int(float64(a)/cell), n-1)
-			end := min(b, int64(float64(i+1)*cell))
-			if end <= a {
+			i := cellOf(a)
+			end := min(b, bound(i+1))
+			if i == cells-1 || end <= a {
 				end = b
 			}
 			have[i] += end - a
 			a = end
 		}
 		if sg.Active && sg.Pos < sg.End {
-			active[min(int(float64(sg.Pos)/cell), n-1)] = true
+			active[cellOf(sg.Pos)] = true
 		}
 	}
 	for i := range out {
 		switch {
 		case active[i]:
 			out[i] = cellActive
-		case float64(have[i]) >= cell-1:
+		case have[i] >= bound(int64(i)+1)-bound(int64(i)):
 			out[i] = cellDone
 		case have[i] > 0:
 			out[i] = cellPart

@@ -217,7 +217,11 @@ func (a *app) taskRow(id string, r ui.ListRow) {
 		if paused {
 			label = msg.Resume()
 		}
-		m.Item(label).OnClick(func() { a.togglePause(id) })
+		if st := a.stat(id).Status; st == engine.StatusDone || st == engine.StatusSeeding {
+			m.Item(msg.Open()).OnClick(func() { a.open(a.taskPath(id)) })
+		} else {
+			m.Item(label).OnClick(func() { a.togglePause(id) })
+		}
 		m.Item(msg.ShowInFinder()).OnClick(func() { a.reveal(a.taskPath(id)) })
 		if httpdl.IsID(id) {
 			m.Item(msg.CopyLink()).OnClick(func() {

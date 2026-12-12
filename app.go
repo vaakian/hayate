@@ -124,6 +124,7 @@ type app struct {
 	chooseFile func() []string
 	chooseDir  func(current string) string
 	reveal     func(path string)
+	open       func(path string)
 	openURL    func(url string)
 }
 
@@ -165,6 +166,7 @@ func newApp(eng Engine) *app {
 		chooseFile:  func() []string { return nil },
 		chooseDir:   func(string) string { return "" },
 		reveal:      func(string) {},
+		open:        func(string) {},
 		openURL:     func(string) {},
 	}
 }

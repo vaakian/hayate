@@ -225,6 +225,7 @@
       }
     }
   },
+  "open": "Open",
   "openPage": "Open Web Page",
   "options": "Options",
   "optionsHint": "Connections, checksum and headers apply to web links; order and seeding to torrents; the speed limit to both.",

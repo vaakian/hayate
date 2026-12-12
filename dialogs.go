@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	dialogSt = s.Of(s.Width(520), s.Gap(12), s.Padding(20))
+	dialogSt = s.Of(s.Width(s.Fill), s.Gap(12))
 	buttons  = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.PaddingTop(4))
 )
 
@@ -28,7 +28,8 @@ const (
 )
 
 func (a *app) addDialog() {
-	ui.Dialog(a.adding, func(ui.Element) {
+	ui.Dialog(a.adding, func(panel ui.Element) {
+		panel.Style(s.Width(600), s.MaxWidth(600))
 		st := a.eng.Settings()
 		dir := ui.NewSignal(st.DownloadDir)
 		conns := ui.NewSignal(float64(st.Conns()))
@@ -38,10 +39,10 @@ func (a *app) addDialog() {
 		seq := ui.NewSignal(false)
 		seed := ui.NewSignal(seedDefault)
 		paused := ui.NewSignal(false)
-		ui.Column().Style(dialogSt, s.Width(560)).Children(func() {
+		ui.Column().Style(dialogSt).Children(func() {
 			ui.Text(msg.NewDownload()).Style(title)
 			ui.Text(msg.AddHint()).Style(muted, s.Wrap(true))
-			ui.TextArea(a.addText).Placeholder("https://…  magnet:?xt=…").Lines(4, 10).Label(msg.NewDownload())
+			ui.TextArea(a.addText).Placeholder("https://…  magnet:?xt=…").Lines(3, 8).Label(msg.NewDownload())
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Icon(icFolder).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.TextMuted))
 				ui.Text(dir).Style(s.Grow(1), s.Width(0), s.FontSize(12), s.NoWrap(true), s.Ellipsis("…"))
@@ -52,20 +53,22 @@ func (a *app) addDialog() {
 				})
 			})
 			ui.Collapsible(msg.Options(), a.addOpts, func() {
-				ui.Column().Style(s.Gap(9), s.PaddingTop(4)).Children(func() {
-					numRow(msg.Connections(), conns, 1, 32, 1)
-					numRow(msg.TaskLimit(), limit, 0, 10_000_000, 100)
-					ui.Text(msg.Checksum()).Style(fieldKey, s.Width(s.Auto))
-					ui.TextInput(sum).Placeholder("sha256:…").Label(msg.Checksum())
-					ui.Text(msg.Headers()).Style(fieldKey, s.Width(s.Auto))
-					ui.TextArea(headers).Placeholder("Referer: https://…\nCookie: …").Lines(2, 5).Label(msg.Headers())
-					ui.Switch(seq, msg.Sequential())
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-						ui.Text(msg.Seeding()).Style(s.FontSize(13), s.Grow(1))
-						ui.Segmented(seed, msg.SeedDefault(), msg.SeedNone(), msg.SeedForever()).Label(msg.Seeding())
+				ui.ScrollView().Style(s.MaxHeight(300)).Children(func() {
+					ui.Column().Style(s.Gap(9), s.PaddingTop(4), s.PaddingRight(12)).Children(func() {
+						numRow(msg.Connections(), conns, 1, 32, 1)
+						numRow(msg.TaskLimit(), limit, 0, 10_000_000, 100)
+						ui.Text(msg.Checksum()).Style(fieldKey, s.Width(s.Auto))
+						ui.TextInput(sum).Placeholder("sha256:…").Label(msg.Checksum())
+						ui.Text(msg.Headers()).Style(fieldKey, s.Width(s.Auto))
+						ui.TextArea(headers).Placeholder("Referer: https://…\nCookie: …").Lines(2, 4).Label(msg.Headers())
+						ui.Switch(seq, msg.Sequential())
+						ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+							ui.Text(msg.Seeding()).Style(s.FontSize(13), s.Grow(1))
+							ui.Segmented(seed, msg.SeedDefault(), msg.SeedNone(), msg.SeedForever()).Label(msg.Seeding())
+						})
+						ui.Switch(paused, msg.StartPaused())
+						ui.Text(msg.OptionsHint()).Style(small, s.Wrap(true))
 					})
-					ui.Switch(paused, msg.StartPaused())
-					ui.Text(msg.OptionsHint()).Style(small, s.Wrap(true))
 				})
 			})
 			ui.Row().Style(buttons).Children(func() {
@@ -156,7 +159,8 @@ func parseHeaders(text string) map[string]string {
 
 // optionsDialog changes a task's own options as it runs.
 func (a *app) optionsDialog() {
-	ui.Dialog(a.editing, func(ui.Element) {
+	ui.Dialog(a.editing, func(panel ui.Element) {
+		panel.Style(s.Width(460), s.MaxWidth(460))
 		id := a.editID
 		o := a.eng.TaskOptions(id)
 		web := httpdl.IsID(id)
@@ -164,7 +168,7 @@ func (a *app) optionsDialog() {
 		limit := ui.NewSignal(float64(o.LimitKBps))
 		seq := ui.NewSignal(o.Sequential)
 		seed := ui.NewSignal(seedChoice(o.SeedRatio))
-		ui.Column().Style(dialogSt, s.Width(460)).Children(func() {
+		ui.Column().Style(dialogSt).Children(func() {
 			ui.Text(msg.TaskOptions()).Style(title)
 			ui.Text(a.stat(id).Name).Style(muted, s.Wrap(true))
 			if web {
@@ -204,10 +208,11 @@ func (a *app) editOptions(id string) {
 }
 
 func (a *app) removeDialog() {
-	ui.Dialog(a.removing, func(ui.Element) {
+	ui.Dialog(a.removing, func(panel ui.Element) {
+		panel.Style(s.Width(440), s.MaxWidth(440))
 		id := a.selected.Peek()
 		name := a.stat(id).Name
-		ui.Column().Style(dialogSt, s.Width(440)).Children(func() {
+		ui.Column().Style(dialogSt).Children(func() {
 			ui.Text(msg.RemoveTitle()).Style(title)
 			ui.Text(name).Style(s.FontSize(13), s.Wrap(true))
 			ui.Text(msg.RemoveHint()).Style(muted, s.Wrap(true))
@@ -229,7 +234,8 @@ func (a *app) removeDialog() {
 
 // settingsDialog edits the settings, saved as Save is pressed.
 func (a *app) settingsDialog() {
-	ui.Dialog(a.prefs, func(ui.Element) {
+	ui.Dialog(a.prefs, func(panel ui.Element) {
+		panel.Style(s.Width(640), s.MaxWidth(640))
 		st := a.eng.Settings()
 		dir := ui.NewSignal(st.DownloadDir)
 		sortType := ui.NewSignal(st.SortByType)
@@ -248,14 +254,14 @@ func (a *app) settingsDialog() {
 		archive := ui.NewSignal(st.Archive)
 		ix := ui.NewSignal(formatIndexers(st.Indexers))
 		tab := ui.NewSignal(0)
-		panel := func(fn func()) func() {
+		tabPanel := func(fn func()) func() {
 			return func() { ui.Column().Style(s.Gap(10), s.PaddingTop(6)).Children(fn) }
 		}
 
-		ui.Column().Style(dialogSt, s.Width(600)).Children(func() {
+		ui.Column().Style(dialogSt).Children(func() {
 			ui.Text(msg.Settings()).Style(title)
 			ui.Tabs(tab, msg.PrefsGeneral(), msg.PrefsWeb(), msg.PrefsTorrents(), msg.PrefsNetwork(), msg.PrefsSearch())
-			ui.TabPanels(tab, panel(func() {
+			ui.TabPanels(tab, tabPanel(func() {
 				ui.Text(msg.DownloadFolder()).Style(fieldKey, s.Width(s.Auto))
 				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(dir).Style(s.Grow(1), s.Width(0), s.FontSize(12), s.NoWrap(true), s.Ellipsis("…"))
@@ -271,7 +277,7 @@ func (a *app) settingsDialog() {
 				ui.Text(msg.ZeroUnlimited()).Style(small, s.Wrap(true))
 				ui.Switch(awake, msg.KeepAwake())
 				ui.Switch(clip, msg.WatchClipboard())
-			}), panel(func() {
+			}), tabPanel(func() {
 				numRow(msg.MaxActive(), active, 1, 20, 1)
 				numRow(msg.ConnectionsPer(), conns, 1, 32, 1)
 				ui.Text(msg.ConnectionsHint()).Style(small, s.Wrap(true))
@@ -286,7 +292,7 @@ func (a *app) settingsDialog() {
 						}
 					})
 				})
-			}), panel(func() {
+			}), tabPanel(func() {
 				ui.Switch(seed, msg.SeedAfter())
 				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(msg.StopAtRatio()).Style(s.FontSize(13), s.Grow(1))
@@ -298,7 +304,7 @@ func (a *app) settingsDialog() {
 				})
 				ui.Switch(extra, msg.ExtraTrackers())
 				ui.Text(msg.ExtraTrackersHint()).Style(small, s.Wrap(true))
-			}), panel(func() {
+			}), tabPanel(func() {
 				ui.Text(msg.RouteMode()).Style(fieldKey, s.Width(s.Auto))
 				ui.Segmented(mode, msg.ModeAuto(), msg.ModeDirect(), msg.ModeSystem(), msg.ModeProxy()).Label(msg.RouteMode())
 				ui.Text(func() string {
@@ -313,7 +319,7 @@ func (a *app) settingsDialog() {
 					return msg.ModeAutoHint()
 				}).Style(small, s.Wrap(true))
 				ui.Text(msg.ModeWebHint()).Style(small, s.Wrap(true))
-			}), panel(func() {
+			}), tabPanel(func() {
 				ui.Switch(archive, msg.SearchArchive())
 				ui.Text(msg.Indexers()).Style(fieldKey, s.Width(s.Auto))
 				ui.TextArea(ix).Placeholder("Jackett | http://127.0.0.1:9117/api/v2.0/indexers/all/results/torznab/api | APIKEY").

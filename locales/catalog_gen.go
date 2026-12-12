@@ -1378,6 +1378,18 @@ func (msgs Messages) NotALink(text string) string {
 	return Catalog.Format(msgs.locale, "notALink", map[string]any{"text": text})
 }
 
+// Open says "Open"
+// in the language the app shows.
+func Open() string {
+	return i18n.Say(func(l string) string { return In(l).Open() })
+}
+
+// Open says "Open"
+// in the language of msgs.
+func (msgs Messages) Open() string {
+	return Catalog.Format(msgs.locale, "open", nil)
+}
+
 // OpenPage says "Open Web Page"
 // in the language the app shows.
 func OpenPage() string {

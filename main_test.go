@@ -347,6 +347,21 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+func TestSegmentMapLarge(t *testing.T) {
+	size := int64(1073741824)
+	st := httpdl.Stats{Size: size, Segments: []httpdl.SegInfo{{Start: 0, Pos: size / 4, End: size / 2}, {Start: size / 2, Pos: size/2 + size/8, End: size, Active: true}}}
+	m := segmentMap(st, 120)
+	done := 0
+	for _, c := range m {
+		if c == cellDone {
+			done++
+		}
+	}
+	if done < 43 || done > 45 {
+		t.Fatalf("%d cells done, want about 45: %v", done, m)
+	}
+}
+
 func TestSegmentMap(t *testing.T) {
 	st := httpdl.Stats{Size: 100, Segments: []httpdl.SegInfo{{Start: 0, Pos: 50, End: 50}, {Start: 50, Pos: 60, End: 100, Active: true}}}
 	m := segmentMap(st, 10)
