@@ -1,0 +1,359 @@
+{
+  "@@locale": "en",
+  "add": "Add",
+  "added": "{count, plural, one {Added # torrent} other {Added # torrents}}",
+  "@added": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addHint": "Paste magnet links, links to .torrent files, or paths, one per line. You can also drop .torrent files on the window.",
+  "addTorrent": "Add Torrent",
+  "alreadyAdded": "Already in the list",
+  "aroundVPN": "around {vpn}",
+  "@aroundVPN": {
+    "placeholders": {
+      "vpn": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "cardEnvironment": "Environment",
+  "cardHistory": "Route History",
+  "cardProbe": "Probe Results",
+  "cardRoute": "Chosen Route",
+  "change": "Change…",
+  "chipChosen": "chosen",
+  "chipPrimary": "primary",
+  "chipSwitched": "switched",
+  "chipTunnel": "tunnel",
+  "chipVPN": "VPN",
+  "chooseTorrent": "Open Torrent File…",
+  "colAddress": "Address",
+  "colClient": "Client",
+  "colHas": "Has",
+  "colSource": "Source",
+  "colTransport": "Transport",
+  "copyLink": "Copy Link",
+  "copyMagnet": "Copy Magnet Link",
+  "couldNotAdd": "Couldn't add: {error}",
+  "@couldNotAdd": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "download": "Download",
+  "downloadFolder": "Download Folder",
+  "downloads": "{count} downloads",
+  "@downloads": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dropTorrents": "Drop .torrent files to add them",
+  "emptyFilter": "Nothing here",
+  "emptyHint": "Paste a magnet link with ⌘N, or drop .torrent files here.",
+  "emptyTitle": "No downloads yet",
+  "envCaptures": "takes public traffic: {yes}",
+  "@envCaptures": {
+    "placeholders": {
+      "yes": {
+        "type": "String"
+      }
+    }
+  },
+  "envEffective": "Public traffic goes via",
+  "envFakeIP": "Fake-IP DNS",
+  "envGateway": "gateway {gw}",
+  "@envGateway": {
+    "placeholders": {
+      "gw": {
+        "type": "String"
+      }
+    }
+  },
+  "envInterfaces": "Interfaces",
+  "envIPv6": "IPv6",
+  "envOverlays": "Overlay tunnels",
+  "envPhysical": "Physical interface",
+  "envProxy": "System proxy",
+  "envSameAsPhysical": "no VPN in the way",
+  "envVPN": "VPN",
+  "etaHours": "{h} h {m} min left",
+  "@etaHours": {
+    "placeholders": {
+      "h": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "etaLong": "more than 4 days left",
+  "etaMinutes": "{m} min left",
+  "@etaMinutes": {
+    "placeholders": {
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "etaSeconds": "{s} s left",
+  "@etaSeconds": {
+    "placeholders": {
+      "s": {
+        "type": "int"
+      }
+    }
+  },
+  "extraTrackers": "Add public trackers to public torrents",
+  "extraTrackersHint": "A daily list of working trackers (ngosang/trackerslist). Never added to private torrents.",
+  "fetching": "Fetching {name}…",
+  "@fetching": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fetchingMetadata": "Fetching metadata from peers",
+  "fieldAdded": "Added",
+  "fieldConnCap": "Connection cap",
+  "fieldInfoHash": "Info hash",
+  "fieldName": "Name",
+  "fieldPeers": "Peers",
+  "fieldProgress": "Progress",
+  "fieldSavedTo": "Saved to",
+  "fieldSpeed": "Speed",
+  "fieldStatus": "Status",
+  "fieldUploaded": "Uploaded (ratio)",
+  "filter": "Filter",
+  "finished": "Finished: {name}",
+  "@finished": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "finishedTitle": "Download finished",
+  "indexers": "Torznab indexers (Jackett, Prowlarr)",
+  "indexersHint": "One per line: name | Torznab URL | API key. In Jackett, copy an indexer's Torznab feed; in Prowlarr, use http://host:9696/<id>/api.",
+  "kindTracker": "UDP tracker",
+  "limitsLine": "{conns} peers per torrent (tuned {min}–{max}), {half} half-open, {dials} dials/s",
+  "@limitsLine": {
+    "placeholders": {
+      "conns": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "half": {
+        "type": "int"
+      },
+      "dials": {
+        "type": "int"
+      }
+    }
+  },
+  "listenPort": "Listening port",
+  "maxDown": "Download limit (KB/s)",
+  "maxUp": "Upload limit (KB/s)",
+  "menuFile": "File",
+  "menuView": "View",
+  "modeAuto": "Auto",
+  "modeAutoHint": "Probe every way out and take the fastest. Peers go around a VPN when they're as fast directly, so they can connect in and no byte crosses the VPN's server.",
+  "modeDirect": "Direct",
+  "modeDirectHint": "Pin peers to the physical interface, around any VPN.",
+  "modeProxy": "Proxy",
+  "modeProxyHint": "Send peers through the system proxy, over TCP only. For networks where nothing else gets out.",
+  "modeSystem": "System",
+  "modeSystemHint": "Follow the routing table, through the VPN when it's on.",
+  "no": "no",
+  "noFilesYet": "Files show once the metadata arrives.",
+  "none": "none",
+  "noPeers": "No peers connected.",
+  "noSources": "Turn on a search source in Settings",
+  "noTrackersYet": "No tracker has answered yet.",
+  "notATorrent": "Not a magnet link or torrent: {text}",
+  "@notATorrent": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "openPage": "Open Web Page",
+  "pageAll": "All",
+  "pageDone": "Completed",
+  "pageDownloading": "Downloading",
+  "pageNetwork": "Network",
+  "pagePaused": "Paused",
+  "pageSearch": "Search",
+  "pageSeeding": "Seeding",
+  "pathDirect": "Direct via {iface}",
+  "@pathDirect": {
+    "placeholders": {
+      "iface": {
+        "type": "String"
+      }
+    }
+  },
+  "pathProxy": "Proxy {proxy}",
+  "@pathProxy": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "pathSystem": "System route",
+  "pause": "Pause",
+  "pauseAll": "Pause All",
+  "pauseResume": "Pause or Resume",
+  "peerCounts": "{peers} connected, {seeds} seeds, {known} known",
+  "@peerCounts": {
+    "placeholders": {
+      "peers": {
+        "type": "int"
+      },
+      "seeds": {
+        "type": "int"
+      },
+      "known": {
+        "type": "int"
+      }
+    }
+  },
+  "peersOf": "{peers}/{known} peers",
+  "@peersOf": {
+    "placeholders": {
+      "peers": {
+        "type": "int"
+      },
+      "known": {
+        "type": "int"
+      }
+    }
+  },
+  "port": "port {port}",
+  "@port": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "prefsGeneral": "General",
+  "prefsNetwork": "Network",
+  "prefsSearch": "Search",
+  "probeExplain": "Each way out is checked against UDP trackers (BEP 15), DHT routers and an HTTP page. Only answers from the far end count: a VPN's TUN stack accepts TCP connections itself, so connect times through it mean nothing.",
+  "probeSummary": "reached {reach} · median {median} · HTTP {http} · score {score}",
+  "@probeSummary": {
+    "placeholders": {
+      "reach": {
+        "type": "String"
+      },
+      "median": {
+        "type": "String"
+      },
+      "http": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "probing": "Probing the network…",
+  "probingLong": "Probing trackers and DHT routers on every way out…",
+  "progress": "Progress",
+  "quit": "Quit Hayate",
+  "remove": "Remove",
+  "removeAndDelete": "Delete Files",
+  "removeHint": "Remove it from the list, or also delete what it downloaded?",
+  "removeKeep": "Remove",
+  "removeTitle": "Remove Torrent?",
+  "reprobe": "Probe Again",
+  "resume": "Resume",
+  "resumeAll": "Resume All",
+  "routeLimits": "Limits",
+  "routeMode": "Route",
+  "routePeers": "Peers, uTP and DHT",
+  "routePort": "Port",
+  "routeProbedAt": "Probed at",
+  "routeTrackers": "Trackers and web seeds",
+  "routeTransports": "Transports",
+  "routeUPnP": "UPnP port mapping",
+  "save": "Save",
+  "saved": "Settings saved",
+  "search": "Search",
+  "searchArchive": "Search the Internet Archive (public domain films, music, software)",
+  "searchEmpty": "Search your sources",
+  "searchHint": "Hayate searches the Internet Archive and the Torznab indexers you add in Settings (Jackett, Prowlarr), all at once, over the fastest route.",
+  "searching": "Searching…",
+  "searchPlaceholder": "Search torrents",
+  "searchSources": "Search Sources",
+  "seedAfter": "Seed after downloading",
+  "seeders": "{seeds} seeds, {peers} peers",
+  "@seeders": {
+    "placeholders": {
+      "seeds": {
+        "type": "int"
+      },
+      "peers": {
+        "type": "int"
+      }
+    }
+  },
+  "settings": "Settings",
+  "showHayate": "Show Hayate",
+  "showInFinder": "Show in Finder",
+  "sideDiscover": "Discover",
+  "sideTasks": "Downloads",
+  "sizeOf": "{done} of {total}",
+  "@sizeOf": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "sourcesFailed": "Some sources failed: {errors}",
+  "@sourcesFailed": {
+    "placeholders": {
+      "errors": {
+        "type": "String"
+      }
+    }
+  },
+  "starting": "Starting…",
+  "statusDone": "Done",
+  "statusError": "Error",
+  "statusMetadata": "Metadata",
+  "statusPaused": "Paused",
+  "statusQueued": "Queued",
+  "statusSeeding": "Seeding",
+  "stopAtRatio": "Stop seeding at ratio (0: never)",
+  "tabFiles": "Files",
+  "tabGeneral": "General",
+  "tabPeers": "Peers",
+  "tabTrackers": "Trackers",
+  "yes": "yes",
+  "zeroUnlimited": "0 means no limit. Limits apply when the client restarts on the next route change."
+}

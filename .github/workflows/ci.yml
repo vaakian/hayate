@@ -29,5 +29,20 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+      - name: mygo vet
+        run: go tool mygo vet .
+
+      - name: Catalogs
+        run: go tool mygo i18n check
+
       - name: Test
         run: go test -race ./...
+
+      - name: Build app
+        run: go tool mygo build -platform darwin/universal -skip-dmg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Hayate.app
+          path: build/darwin-universal/Hayate.app
+          retention-days: 7

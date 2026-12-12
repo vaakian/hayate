@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Check the version
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' mygo.json)
+          if [ "$want" != "$have" ]; then
+            echo "Tag $GITHUB_REF_NAME but mygo.json says $have"; exit 1
+          fi
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        run: go tool mygo build -platform darwin/universal -version "$GITHUB_REF_NAME"
+
+      - name: Package
+        id: package
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd build/darwin-universal
+          ditto -c -k --keepParent Hayate.app "Hayate-$version-macos-universal.zip"
+          mv hayate-*.dmg "Hayate-$version-macos-universal.dmg"
+          shasum -a 256 Hayate-*.dmg Hayate-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes
+        run: |
+          # The section of CHANGELOG.md for this tag, up to the next one.
+          awk -v tag="## $GITHUB_REF_NAME" '
+            $0 == tag { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ### Install
+          Download the `.dmg`, open it and drag **Hayate** to Applications. The app is ad-hoc signed: on first launch, right-click it and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Hayate.app`.
+          NOTES
+          cat notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/darwin-universal
+          files="Hayate-*.dmg Hayate-*.zip SHA256SUMS.txt"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file ../../notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" $files \
+              --title "Hayate ${{ steps.package.outputs.version }}" \
+              --notes-file ../../notes.md
+          fi
