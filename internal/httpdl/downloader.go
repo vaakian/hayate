@@ -68,6 +68,8 @@ type Downloader struct {
 	Limit *rate.Limiter
 	// OnTorrent is told when a URL turns out to be a .torrent file.
 	OnTorrent func(id, url string)
+	// Logf, when set, hears what goes wrong with connections.
+	Logf func(format string, args ...any)
 	// OnDone is told when a download finishes.
 	OnDone func(id, file string)
 
@@ -299,6 +301,12 @@ func (d *Downloader) schedule() {
 	}
 }
 
+func (d *Downloader) logf(format string, args ...any) {
+	if d.Logf != nil {
+		d.Logf(format, args...)
+	}
+}
+
 func (d *Downloader) taskStopped() { go d.schedule() }
 
 func (d *Downloader) finished(t *task) {
@@ -401,7 +409,7 @@ func (d *Downloader) Stats() []Stats {
 		}
 		if t.running {
 			for _, p := range t.paths {
-				st.Paths = append(st.Paths, PathShare{Path: p.p.String(), Bytes: p.bytes.Load(), Rate: p.rate * float64(max(p.conns, 1)), Conns: p.conns})
+				st.Paths = append(st.Paths, PathShare{Path: p.p.String(), Bytes: p.bytes.Load(), Rate: p.total, Conns: p.conns})
 				st.Conns += p.conns
 			}
 			for _, s := range t.segs {
@@ -491,6 +499,30 @@ type hostEntry struct {
 	rate float64
 	bad  map[string]bool
 	at   time.Time
+	cap  int // connections the server took when it turned more away
+}
+
+// setCap remembers how many connections a host takes.
+func (h *hostTable) setCap(u string, n int) {
+	host := hostOf(u)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	e := h.m[host]
+	if e == nil || time.Since(e.at) > 30*time.Minute {
+		e = &hostEntry{bad: map[string]bool{}}
+		h.m[host] = e
+	}
+	e.at, e.cap = time.Now(), n
+}
+
+// capOf is how many connections a host took last time; 0 if it took all.
+func (h *hostTable) capOf(u string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if e := h.m[hostOf(u)]; e != nil && time.Since(e.at) <= 30*time.Minute {
+		return e.cap
+	}
+	return 0
 }
 
 func (h *hostTable) record(u, path string, rate float64, down bool) {

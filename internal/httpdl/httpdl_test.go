@@ -361,3 +361,46 @@ func TestRemoveDeletesPart(t *testing.T) {
 		t.Errorf("left %v", ents)
 	}
 }
+
+// capped turns away more than max requests at once with 429, as servers
+// limiting connections per address do.
+type capped struct {
+	*server
+	max    int32
+	now    atomic.Int32
+	turned atomic.Int32
+}
+
+func (c *capped) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if c.now.Add(1) > c.max {
+		c.now.Add(-1)
+		c.turned.Add(1)
+		http.Error(w, "slow down", http.StatusTooManyRequests)
+		return
+	}
+	defer c.now.Add(-1)
+	c.server.ServeHTTP(w, r)
+}
+
+func TestServerConnectionCap(t *testing.T) {
+	s := &server{data: blob(8 << 20), chunk: 64 << 10, delay: 3 * time.Millisecond}
+	c := &capped{server: s, max: 2}
+	ts := httptest.NewServer(c)
+	defer ts.Close()
+	dir := t.TempDir()
+	d := New(t.TempDir())
+	defer d.Close()
+	id, _ := d.Add(Spec{URL: ts.URL + "/capped.bin", Dir: dir, Opts: Options{Connections: 8}})
+	wait(t, d, id, StatusDone)
+	check(t, filepath.Join(dir, "capped.bin"), s.data)
+	first := c.turned.Load()
+	if first == 0 {
+		t.Fatal("never turned away")
+	}
+	// The next download from the host keeps to what it took.
+	id2, _ := d.Add(Spec{URL: ts.URL + "/capped.bin", Dir: dir, Opts: Options{Connections: 8}})
+	wait(t, d, id2, StatusDone)
+	if again := c.turned.Load() - first; again > 1 {
+		t.Errorf("turned away %d more times", again)
+	}
+}

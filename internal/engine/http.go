@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -41,6 +42,9 @@ func (e *Engine) newDownloader() {
 	d.SetMaxActive(st.Active())
 	d.OnTorrent = e.httpTorrent
 	d.OnDone = e.httpDone
+	d.Logf = func(format string, args ...any) {
+		fmt.Fprintf(e.logw, time.Now().Format(time.RFC3339)+" http "+format+"\n", args...)
+	}
 	e.hd = d
 	for _, r := range e.store.Get().Tasks {
 		if r.Kind != KindHTTP {

@@ -38,6 +38,10 @@ type Options struct {
 	LimitKBps int    `json:"limitKBps,omitempty"`
 }
 
+// UserAgent is sent unless the download sets its own. Mirrors that turn
+// away browsers' agents without a browser's other headers serve it.
+var UserAgent = "Hayate/0.2"
+
 // DefaultConnections is the connections a download opens unless told.
 const DefaultConnections = 8
 
@@ -73,6 +77,7 @@ type pathState struct {
 	bytes  atomic.Int64
 	conns  int
 	rate   float64 // bytes/s per connection, smoothed
+	total  float64 // bytes/s of all its connections, smoothed
 	fails  int
 	down   bool
 }
@@ -120,6 +125,10 @@ type task struct {
 	final     string // the finished file's path
 	verified  bool
 	doneBytes int64 // bytes of done segments not in segs (single stream)
+	// connCap is how many connections the server took when it turned one
+	// away (0: no cap), since capAt.
+	connCap int
+	capAt   time.Time
 }
 
 func (t *task) part() string  { return filepath.Join(t.dir, t.name+".hayate") }
@@ -133,6 +142,19 @@ func (t *task) connections() int {
 		return min(t.opts.Connections, 32)
 	}
 	return DefaultConnections
+}
+
+// allowed is how many connections to keep open: as many as asked, or
+// fewer when the server turned more away.
+func (t *task) allowed() int {
+	n := t.connections()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.connCap > 0 && t.connCap < n {
+		return t.connCap
+	}
+	t.connCap = 0
+	return n
 }
 
 // done counts the bytes on disk.
@@ -187,7 +209,7 @@ func (t *task) request(ctx context.Context, u string, from, to int64, ifRange st
 		req.Header.Set(k, v)
 	}
 	if req.Header.Get("User-Agent") == "" {
-		req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15")
+		req.Header.Set("User-Agent", UserAgent)
 	}
 	req.Header.Set("Accept-Encoding", "identity")
 	if to > 0 {
@@ -393,6 +415,11 @@ func (t *task) run(ctx context.Context) {
 		t.segs = append(t.segs, s)
 	}
 	t.mu.Unlock()
+	t.mu.Lock()
+	if c := t.d.hosts.capOf(t.url); c > 0 {
+		t.connCap, t.capAt = c, time.Now()
+	}
+	t.mu.Unlock()
 	t.setStatus(StatusDownloading, nil)
 	t.segmented(ctx, f)
 }
@@ -426,6 +453,7 @@ func (t *task) segmented(ctx context.Context, f *os.File) {
 		wctx, cancel := context.WithCancelCause(ctx)
 		t.mu.Lock()
 		s.active, s.cancel, s.path = true, cancel, p
+		s.last, s.rate = s.pos.Load(), 0
 		p.conns++
 		t.mu.Unlock()
 		go func() { results <- result{s, t.fetch(wctx, f, s, p)} }()
@@ -442,7 +470,7 @@ func (t *task) segmented(ctx context.Context, f *os.File) {
 	// fill starts connections up to n: on segments waiting, else on the
 	// tail of the one with most time left.
 	fill := func() {
-		for n := t.connections(); active() < n; {
+		for n := t.allowed(); active() < n; {
 			t.mu.Lock()
 			var next *segment
 			for _, s := range t.segs {
@@ -496,6 +524,7 @@ func (t *task) segmented(ctx context.Context, f *os.File) {
 			}
 			t.mu.Unlock()
 			if r.err != nil && ctx.Err() == nil {
+				t.d.logf("%s: %s segment %d-%d: %v", t.id, s.path.p, s.pos.Load(), s.end.Load(), r.err)
 				var se *StatusError
 				switch {
 				case errors.Is(r.err, ErrNotRange) || (errors.As(r.err, &se) && se.Fatal()):
@@ -503,6 +532,24 @@ func (t *task) segmented(ctx context.Context, f *os.File) {
 					s.path.fails += 3
 					t.mu.Unlock()
 				case errors.Is(r.err, errSlow):
+				case errors.As(r.err, &se) && (se.Code == http.StatusTooManyRequests || se.Code == http.StatusServiceUnavailable):
+					// The server takes no more connections: keep to those it
+					// serves, and try more again later.
+					t.mu.Lock()
+					live := 0
+					for _, o := range t.segs {
+						if o.active {
+							live++
+						}
+					}
+					t.connCap, t.capAt = max(1, live), time.Now()
+					t.d.hosts.setCap(t.url, t.connCap)
+					s.tries++
+					if live == 0 {
+						s.path.fails++
+					}
+					s.retryAt = time.Now().Add(backoff(s.tries, r.err))
+					t.mu.Unlock()
 				default:
 					t.mu.Lock()
 					s.tries++
@@ -531,6 +578,12 @@ func (t *task) segmented(ctx context.Context, f *os.File) {
 			fill()
 		case <-tick.C:
 			t.measure()
+			t.mu.Lock()
+			if t.connCap > 0 && time.Since(t.capAt) > 30*time.Second {
+				t.connCap++
+				t.capAt = time.Now()
+			}
+			t.mu.Unlock()
 			if time.Since(lastFlush) > 5*time.Second {
 				t.flush(f)
 				lastFlush = time.Now()
@@ -632,8 +685,14 @@ func (t *task) measure() {
 			sum += r
 		}
 		p.rate = 0.5*(sum/float64(len(rs))) + 0.5*p.rate
+		p.total = 0.5*sum + 0.5*p.total
 		if sum > 0 {
 			p.fails = 0
+		}
+	}
+	for _, p := range t.paths {
+		if _, ok := perPath[p]; !ok {
+			p.total *= 0.5
 		}
 	}
 	if len(rates) < 3 {
