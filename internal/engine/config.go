@@ -103,8 +103,14 @@ func BuildConfig(st Settings, d probe.Decision, dataDir string, logger *slog.Log
 	}
 
 	tr := d.Tracker
-	cfg.TrackerDialContext = tr.DialContext
-	cfg.HTTPDialContext = tr.DialContext
+	dial := tr.DialContext
+	if tr.Kind == netenv.PathBound && d.Env.Captured() {
+		// Some trackers answer only through the VPN (blocked or poisoned
+		// directly): try them that way when direct fails.
+		dial = fallbackDial(tr, netenv.Path{Kind: netenv.PathDefault})
+	}
+	cfg.TrackerDialContext = dial
+	cfg.HTTPDialContext = dial
 	cfg.HTTPProxy = func(*http.Request) (*url.URL, error) { return nil, nil }
 	if tr.UDP() {
 		cfg.TrackerListenPacket = tr.ListenPacket
@@ -124,6 +130,19 @@ func BuildConfig(st Settings, d probe.Decision, dataDir string, logger *slog.Log
 	cfg.UploadRateLimiter = limiter(st.MaxUpKBps)
 	cfg.HTTPUserAgent = "Hayate/1"
 	return cfg
+}
+
+// fallbackDial dials on first, then on second if first fails.
+func fallbackDial(first, second netenv.Path) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		fctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		c, err := first.DialContext(fctx, network, addr)
+		cancel()
+		if err == nil || ctx.Err() != nil {
+			return c, err
+		}
+		return second.DialContext(ctx, network, addr)
+	}
 }
 
 // bootstrapNodes are the DHT routers to start from.
