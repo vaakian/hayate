@@ -46,25 +46,13 @@ func (msgs Messages) Add() string {
 	return Catalog.Format(msgs.locale, "add", nil)
 }
 
-// Added says "{count, plural, one {Added # torrent} other {Added # torrents}}"
-// in the language the app shows.
-func Added(count int) string {
-	return i18n.Say(func(l string) string { return In(l).Added(count) })
-}
-
-// Added says "{count, plural, one {Added # torrent} other {Added # torrents}}"
-// in the language of msgs.
-func (msgs Messages) Added(count int) string {
-	return Catalog.Format(msgs.locale, "added", map[string]any{"count": count})
-}
-
-// AddHint says "Paste magnet links, links to .torrent files, or paths, one per line. You can also drop .torrent files on the window."
+// AddHint says "Paste links, one per line: web links (http, https), magnet links, links to .torrent files, or paths. You can also dro…"
 // in the language the app shows.
 func AddHint() string {
 	return i18n.Say(func(l string) string { return In(l).AddHint() })
 }
 
-// AddHint says "Paste magnet links, links to .torrent files, or paths, one per line. You can also drop .torrent files on the window."
+// AddHint says "Paste links, one per line: web links (http, https), magnet links, links to .torrent files, or paths. You can also dro…"
 // in the language of msgs.
 func (msgs Messages) AddHint() string {
 	return Catalog.Format(msgs.locale, "addHint", nil)
@@ -80,6 +68,18 @@ func AddTorrent() string {
 // in the language of msgs.
 func (msgs Messages) AddTorrent() string {
 	return Catalog.Format(msgs.locale, "addTorrent", nil)
+}
+
+// Added says "{count, plural, one {Added # download} other {Added # downloads}}"
+// in the language the app shows.
+func Added(count int) string {
+	return i18n.Say(func(l string) string { return In(l).Added(count) })
+}
+
+// Added says "{count, plural, one {Added # download} other {Added # downloads}}"
+// in the language of msgs.
+func (msgs Messages) Added(count int) string {
+	return Catalog.Format(msgs.locale, "added", map[string]any{"count": count})
 }
 
 // AlreadyAdded says "Already in the list"
@@ -104,6 +104,30 @@ func AroundVPN(vpn string) string {
 // in the language of msgs.
 func (msgs Messages) AroundVPN(vpn string) string {
 	return Catalog.Format(msgs.locale, "aroundVPN", map[string]any{"vpn": vpn})
+}
+
+// AwakeReason says "Downloading"
+// in the language the app shows.
+func AwakeReason() string {
+	return i18n.Say(func(l string) string { return In(l).AwakeReason() })
+}
+
+// AwakeReason says "Downloading"
+// in the language of msgs.
+func (msgs Messages) AwakeReason() string {
+	return Catalog.Format(msgs.locale, "awakeReason", nil)
+}
+
+// BrowserHint says "From a browser: add the bookmarklet below to your bookmarks bar. Clicking it sends the page, or a link you selected, …"
+// in the language the app shows.
+func BrowserHint() string {
+	return i18n.Say(func(l string) string { return In(l).BrowserHint() })
+}
+
+// BrowserHint says "From a browser: add the bookmarklet below to your bookmarks bar. Clicking it sends the page, or a link you selected, …"
+// in the language of msgs.
+func (msgs Messages) BrowserHint() string {
+	return Catalog.Format(msgs.locale, "browserHint", nil)
 }
 
 // Cancel says "Cancel"
@@ -178,6 +202,42 @@ func (msgs Messages) Change() string {
 	return Catalog.Format(msgs.locale, "change", nil)
 }
 
+// Checksum says "Checksum (verifies the file when done)"
+// in the language the app shows.
+func Checksum() string {
+	return i18n.Say(func(l string) string { return In(l).Checksum() })
+}
+
+// Checksum says "Checksum (verifies the file when done)"
+// in the language of msgs.
+func (msgs Messages) Checksum() string {
+	return Catalog.Format(msgs.locale, "checksum", nil)
+}
+
+// ChecksumOK says "verified"
+// in the language the app shows.
+func ChecksumOK() string {
+	return i18n.Say(func(l string) string { return In(l).ChecksumOK() })
+}
+
+// ChecksumOK says "verified"
+// in the language of msgs.
+func (msgs Messages) ChecksumOK() string {
+	return Catalog.Format(msgs.locale, "checksumOK", nil)
+}
+
+// ChecksumPending says "checked when done"
+// in the language the app shows.
+func ChecksumPending() string {
+	return i18n.Say(func(l string) string { return In(l).ChecksumPending() })
+}
+
+// ChecksumPending says "checked when done"
+// in the language of msgs.
+func (msgs Messages) ChecksumPending() string {
+	return Catalog.Format(msgs.locale, "checksumPending", nil)
+}
+
 // ChipChosen says "chosen"
 // in the language the app shows.
 func ChipChosen() string {
@@ -250,6 +310,18 @@ func (msgs Messages) ChooseTorrent() string {
 	return Catalog.Format(msgs.locale, "chooseTorrent", nil)
 }
 
+// ClipboardLink says "Download the copied link?"
+// in the language the app shows.
+func ClipboardLink() string {
+	return i18n.Say(func(l string) string { return In(l).ClipboardLink() })
+}
+
+// ClipboardLink says "Download the copied link?"
+// in the language of msgs.
+func (msgs Messages) ClipboardLink() string {
+	return Catalog.Format(msgs.locale, "clipboardLink", nil)
+}
+
 // ColAddress says "Address"
 // in the language the app shows.
 func ColAddress() string {
@@ -308,6 +380,90 @@ func ColTransport() string {
 // in the language of msgs.
 func (msgs Messages) ColTransport() string {
 	return Catalog.Format(msgs.locale, "colTransport", nil)
+}
+
+// Connections says "Connections"
+// in the language the app shows.
+func Connections() string {
+	return i18n.Say(func(l string) string { return In(l).Connections() })
+}
+
+// Connections says "Connections"
+// in the language of msgs.
+func (msgs Messages) Connections() string {
+	return Catalog.Format(msgs.locale, "connections", nil)
+}
+
+// ConnectionsExplain says "Hayate asks the server on every way out (direct around a VPN, through it, through a proxy) a quarter second apart, ta…"
+// in the language the app shows.
+func ConnectionsExplain() string {
+	return i18n.Say(func(l string) string { return In(l).ConnectionsExplain() })
+}
+
+// ConnectionsExplain says "Hayate asks the server on every way out (direct around a VPN, through it, through a proxy) a quarter second apart, ta…"
+// in the language of msgs.
+func (msgs Messages) ConnectionsExplain() string {
+	return Catalog.Format(msgs.locale, "connectionsExplain", nil)
+}
+
+// ConnectionsHint says "More connections help on servers that cap each one; some servers refuse more than a few. Hayate replaces slow connect…"
+// in the language the app shows.
+func ConnectionsHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConnectionsHint() })
+}
+
+// ConnectionsHint says "More connections help on servers that cap each one; some servers refuse more than a few. Hayate replaces slow connect…"
+// in the language of msgs.
+func (msgs Messages) ConnectionsHint() string {
+	return Catalog.Format(msgs.locale, "connectionsHint", nil)
+}
+
+// ConnectionsPer says "Connections per download"
+// in the language the app shows.
+func ConnectionsPer() string {
+	return i18n.Say(func(l string) string { return In(l).ConnectionsPer() })
+}
+
+// ConnectionsPer says "Connections per download"
+// in the language of msgs.
+func (msgs Messages) ConnectionsPer() string {
+	return Catalog.Format(msgs.locale, "connectionsPer", nil)
+}
+
+// ConnsOf says "{count, plural, one {# connection} other {# connections}}"
+// in the language the app shows.
+func ConnsOf(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConnsOf(count) })
+}
+
+// ConnsOf says "{count, plural, one {# connection} other {# connections}}"
+// in the language of msgs.
+func (msgs Messages) ConnsOf(count int) string {
+	return Catalog.Format(msgs.locale, "connsOf", map[string]any{"count": count})
+}
+
+// Copied says "Copied"
+// in the language the app shows.
+func Copied() string {
+	return i18n.Say(func(l string) string { return In(l).Copied() })
+}
+
+// Copied says "Copied"
+// in the language of msgs.
+func (msgs Messages) Copied() string {
+	return Catalog.Format(msgs.locale, "copied", nil)
+}
+
+// CopyBookmarklet says "Copy Bookmarklet"
+// in the language the app shows.
+func CopyBookmarklet() string {
+	return i18n.Say(func(l string) string { return In(l).CopyBookmarklet() })
+}
+
+// CopyBookmarklet says "Copy Bookmarklet"
+// in the language of msgs.
+func (msgs Messages) CopyBookmarklet() string {
+	return Catalog.Format(msgs.locale, "copyBookmarklet", nil)
 }
 
 // CopyLink says "Copy Link"
@@ -406,13 +562,13 @@ func (msgs Messages) EmptyFilter() string {
 	return Catalog.Format(msgs.locale, "emptyFilter", nil)
 }
 
-// EmptyHint says "Paste a magnet link with ⌘N, or drop .torrent files here."
+// EmptyHint says "Paste a link with ⌘N, or drop .torrent files here."
 // in the language the app shows.
 func EmptyHint() string {
 	return i18n.Say(func(l string) string { return In(l).EmptyHint() })
 }
 
-// EmptyHint says "Paste a magnet link with ⌘N, or drop .torrent files here."
+// EmptyHint says "Paste a link with ⌘N, or drop .torrent files here."
 // in the language of msgs.
 func (msgs Messages) EmptyHint() string {
 	return Catalog.Format(msgs.locale, "emptyHint", nil)
@@ -478,18 +634,6 @@ func (msgs Messages) EnvGateway(gw string) string {
 	return Catalog.Format(msgs.locale, "envGateway", map[string]any{"gw": gw})
 }
 
-// EnvInterfaces says "Interfaces"
-// in the language the app shows.
-func EnvInterfaces() string {
-	return i18n.Say(func(l string) string { return In(l).EnvInterfaces() })
-}
-
-// EnvInterfaces says "Interfaces"
-// in the language of msgs.
-func (msgs Messages) EnvInterfaces() string {
-	return Catalog.Format(msgs.locale, "envInterfaces", nil)
-}
-
 // EnvIPv6 says "IPv6"
 // in the language the app shows.
 func EnvIPv6() string {
@@ -500,6 +644,18 @@ func EnvIPv6() string {
 // in the language of msgs.
 func (msgs Messages) EnvIPv6() string {
 	return Catalog.Format(msgs.locale, "envIPv6", nil)
+}
+
+// EnvInterfaces says "Interfaces"
+// in the language the app shows.
+func EnvInterfaces() string {
+	return i18n.Say(func(l string) string { return In(l).EnvInterfaces() })
+}
+
+// EnvInterfaces says "Interfaces"
+// in the language of msgs.
+func (msgs Messages) EnvInterfaces() string {
+	return Catalog.Format(msgs.locale, "envInterfaces", nil)
 }
 
 // EnvOverlays says "Overlay tunnels"
@@ -670,6 +826,18 @@ func (msgs Messages) FieldAdded() string {
 	return Catalog.Format(msgs.locale, "fieldAdded", nil)
 }
 
+// FieldChecksum says "Checksum"
+// in the language the app shows.
+func FieldChecksum() string {
+	return i18n.Say(func(l string) string { return In(l).FieldChecksum() })
+}
+
+// FieldChecksum says "Checksum"
+// in the language of msgs.
+func (msgs Messages) FieldChecksum() string {
+	return Catalog.Format(msgs.locale, "fieldChecksum", nil)
+}
+
 // FieldConnCap says "Connection cap"
 // in the language the app shows.
 func FieldConnCap() string {
@@ -680,6 +848,18 @@ func FieldConnCap() string {
 // in the language of msgs.
 func (msgs Messages) FieldConnCap() string {
 	return Catalog.Format(msgs.locale, "fieldConnCap", nil)
+}
+
+// FieldConnections says "Connections"
+// in the language the app shows.
+func FieldConnections() string {
+	return i18n.Say(func(l string) string { return In(l).FieldConnections() })
+}
+
+// FieldConnections says "Connections"
+// in the language of msgs.
+func (msgs Messages) FieldConnections() string {
+	return Catalog.Format(msgs.locale, "fieldConnections", nil)
 }
 
 // FieldInfoHash says "Info hash"
@@ -730,6 +910,18 @@ func (msgs Messages) FieldProgress() string {
 	return Catalog.Format(msgs.locale, "fieldProgress", nil)
 }
 
+// FieldResumable says "Resumable"
+// in the language the app shows.
+func FieldResumable() string {
+	return i18n.Say(func(l string) string { return In(l).FieldResumable() })
+}
+
+// FieldResumable says "Resumable"
+// in the language of msgs.
+func (msgs Messages) FieldResumable() string {
+	return Catalog.Format(msgs.locale, "fieldResumable", nil)
+}
+
 // FieldSavedTo says "Saved to"
 // in the language the app shows.
 func FieldSavedTo() string {
@@ -764,6 +956,18 @@ func FieldStatus() string {
 // in the language of msgs.
 func (msgs Messages) FieldStatus() string {
 	return Catalog.Format(msgs.locale, "fieldStatus", nil)
+}
+
+// FieldURL says "Link"
+// in the language the app shows.
+func FieldURL() string {
+	return i18n.Say(func(l string) string { return In(l).FieldURL() })
+}
+
+// FieldURL says "Link"
+// in the language of msgs.
+func (msgs Messages) FieldURL() string {
+	return Catalog.Format(msgs.locale, "fieldURL", nil)
 }
 
 // FieldUploaded says "Uploaded (ratio)"
@@ -814,6 +1018,18 @@ func (msgs Messages) FinishedTitle() string {
 	return Catalog.Format(msgs.locale, "finishedTitle", nil)
 }
 
+// Headers says "Request headers (Referer, Cookie, User-Agent…)"
+// in the language the app shows.
+func Headers() string {
+	return i18n.Say(func(l string) string { return In(l).Headers() })
+}
+
+// Headers says "Request headers (Referer, Cookie, User-Agent…)"
+// in the language of msgs.
+func (msgs Messages) Headers() string {
+	return Catalog.Format(msgs.locale, "headers", nil)
+}
+
 // Indexers says "Torznab indexers (Jackett, Prowlarr)"
 // in the language the app shows.
 func Indexers() string {
@@ -836,6 +1052,18 @@ func IndexersHint() string {
 // in the language of msgs.
 func (msgs Messages) IndexersHint() string {
 	return Catalog.Format(msgs.locale, "indexersHint", nil)
+}
+
+// KeepAwake says "Keep the Mac awake while downloading"
+// in the language the app shows.
+func KeepAwake() string {
+	return i18n.Say(func(l string) string { return In(l).KeepAwake() })
+}
+
+// KeepAwake says "Keep the Mac awake while downloading"
+// in the language of msgs.
+func (msgs Messages) KeepAwake() string {
+	return Catalog.Format(msgs.locale, "keepAwake", nil)
 }
 
 // KindTracker says "UDP tracker"
@@ -872,6 +1100,18 @@ func ListenPort() string {
 // in the language of msgs.
 func (msgs Messages) ListenPort() string {
 	return Catalog.Format(msgs.locale, "listenPort", nil)
+}
+
+// MaxActive says "Web downloads at once"
+// in the language the app shows.
+func MaxActive() string {
+	return i18n.Say(func(l string) string { return In(l).MaxActive() })
+}
+
+// MaxActive says "Web downloads at once"
+// in the language of msgs.
+func (msgs Messages) MaxActive() string {
+	return Catalog.Format(msgs.locale, "maxActive", nil)
 }
 
 // MaxDown says "Download limit (KB/s)"
@@ -1018,6 +1258,30 @@ func (msgs Messages) ModeSystemHint() string {
 	return Catalog.Format(msgs.locale, "modeSystemHint", nil)
 }
 
+// ModeWebHint says "Web downloads race every way out the mode allows and use all that serve the file."
+// in the language the app shows.
+func ModeWebHint() string {
+	return i18n.Say(func(l string) string { return In(l).ModeWebHint() })
+}
+
+// ModeWebHint says "Web downloads race every way out the mode allows and use all that serve the file."
+// in the language of msgs.
+func (msgs Messages) ModeWebHint() string {
+	return Catalog.Format(msgs.locale, "modeWebHint", nil)
+}
+
+// NewDownload says "New Download"
+// in the language the app shows.
+func NewDownload() string {
+	return i18n.Say(func(l string) string { return In(l).NewDownload() })
+}
+
+// NewDownload says "New Download"
+// in the language of msgs.
+func (msgs Messages) NewDownload() string {
+	return Catalog.Format(msgs.locale, "newDownload", nil)
+}
+
 // No says "no"
 // in the language the app shows.
 func No() string {
@@ -1030,6 +1294,18 @@ func (msgs Messages) No() string {
 	return Catalog.Format(msgs.locale, "no", nil)
 }
 
+// NoConnections says "No connections open."
+// in the language the app shows.
+func NoConnections() string {
+	return i18n.Say(func(l string) string { return In(l).NoConnections() })
+}
+
+// NoConnections says "No connections open."
+// in the language of msgs.
+func (msgs Messages) NoConnections() string {
+	return Catalog.Format(msgs.locale, "noConnections", nil)
+}
+
 // NoFilesYet says "Files show once the metadata arrives."
 // in the language the app shows.
 func NoFilesYet() string {
@@ -1040,18 +1316,6 @@ func NoFilesYet() string {
 // in the language of msgs.
 func (msgs Messages) NoFilesYet() string {
 	return Catalog.Format(msgs.locale, "noFilesYet", nil)
-}
-
-// None says "none"
-// in the language the app shows.
-func None() string {
-	return i18n.Say(func(l string) string { return In(l).None() })
-}
-
-// None says "none"
-// in the language of msgs.
-func (msgs Messages) None() string {
-	return Catalog.Format(msgs.locale, "none", nil)
 }
 
 // NoPeers says "No peers connected."
@@ -1090,16 +1354,28 @@ func (msgs Messages) NoTrackersYet() string {
 	return Catalog.Format(msgs.locale, "noTrackersYet", nil)
 }
 
-// NotATorrent says "Not a magnet link or torrent: {text}"
+// None says "none"
 // in the language the app shows.
-func NotATorrent(text string) string {
-	return i18n.Say(func(l string) string { return In(l).NotATorrent(text) })
+func None() string {
+	return i18n.Say(func(l string) string { return In(l).None() })
 }
 
-// NotATorrent says "Not a magnet link or torrent: {text}"
+// None says "none"
 // in the language of msgs.
-func (msgs Messages) NotATorrent(text string) string {
-	return Catalog.Format(msgs.locale, "notATorrent", map[string]any{"text": text})
+func (msgs Messages) None() string {
+	return Catalog.Format(msgs.locale, "none", nil)
+}
+
+// NotALink says "Not a link or torrent file: {text}"
+// in the language the app shows.
+func NotALink(text string) string {
+	return i18n.Say(func(l string) string { return In(l).NotALink(text) })
+}
+
+// NotALink says "Not a link or torrent file: {text}"
+// in the language of msgs.
+func (msgs Messages) NotALink(text string) string {
+	return Catalog.Format(msgs.locale, "notALink", map[string]any{"text": text})
 }
 
 // OpenPage says "Open Web Page"
@@ -1112,6 +1388,30 @@ func OpenPage() string {
 // in the language of msgs.
 func (msgs Messages) OpenPage() string {
 	return Catalog.Format(msgs.locale, "openPage", nil)
+}
+
+// Options says "Options"
+// in the language the app shows.
+func Options() string {
+	return i18n.Say(func(l string) string { return In(l).Options() })
+}
+
+// Options says "Options"
+// in the language of msgs.
+func (msgs Messages) Options() string {
+	return Catalog.Format(msgs.locale, "options", nil)
+}
+
+// OptionsHint says "Connections, checksum and headers apply to web links; order and seeding to torrents; the speed limit to both."
+// in the language the app shows.
+func OptionsHint() string {
+	return i18n.Say(func(l string) string { return In(l).OptionsHint() })
+}
+
+// OptionsHint says "Connections, checksum and headers apply to web links; order and seeding to torrents; the speed limit to both."
+// in the language of msgs.
+func (msgs Messages) OptionsHint() string {
+	return Catalog.Format(msgs.locale, "optionsHint", nil)
 }
 
 // PageAll says "All"
@@ -1234,6 +1534,18 @@ func (msgs Messages) PathSystem() string {
 	return Catalog.Format(msgs.locale, "pathSystem", nil)
 }
 
+// PathsTitle says "Ways out"
+// in the language the app shows.
+func PathsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PathsTitle() })
+}
+
+// PathsTitle says "Ways out"
+// in the language of msgs.
+func (msgs Messages) PathsTitle() string {
+	return Catalog.Format(msgs.locale, "pathsTitle", nil)
+}
+
 // Pause says "Pause"
 // in the language the app shows.
 func Pause() string {
@@ -1342,6 +1654,30 @@ func (msgs Messages) PrefsSearch() string {
 	return Catalog.Format(msgs.locale, "prefsSearch", nil)
 }
 
+// PrefsTorrents says "Torrents"
+// in the language the app shows.
+func PrefsTorrents() string {
+	return i18n.Say(func(l string) string { return In(l).PrefsTorrents() })
+}
+
+// PrefsTorrents says "Torrents"
+// in the language of msgs.
+func (msgs Messages) PrefsTorrents() string {
+	return Catalog.Format(msgs.locale, "prefsTorrents", nil)
+}
+
+// PrefsWeb says "Web"
+// in the language the app shows.
+func PrefsWeb() string {
+	return i18n.Say(func(l string) string { return In(l).PrefsWeb() })
+}
+
+// PrefsWeb says "Web"
+// in the language of msgs.
+func (msgs Messages) PrefsWeb() string {
+	return Catalog.Format(msgs.locale, "prefsWeb", nil)
+}
+
 // ProbeExplain says "Each way out is checked against UDP trackers (BEP 15), DHT routers and an HTTP page. Only answers from the far end co…"
 // in the language the app shows.
 func ProbeExplain() string {
@@ -1400,6 +1736,30 @@ func Progress() string {
 // in the language of msgs.
 func (msgs Messages) Progress() string {
 	return Catalog.Format(msgs.locale, "progress", nil)
+}
+
+// Quarantine says "Mark downloaded files as from the internet"
+// in the language the app shows.
+func Quarantine() string {
+	return i18n.Say(func(l string) string { return In(l).Quarantine() })
+}
+
+// Quarantine says "Mark downloaded files as from the internet"
+// in the language of msgs.
+func (msgs Messages) Quarantine() string {
+	return Catalog.Format(msgs.locale, "quarantine", nil)
+}
+
+// QuarantineHint says "macOS then checks apps and installers when you first open them, as it does for Safari's downloads."
+// in the language the app shows.
+func QuarantineHint() string {
+	return i18n.Say(func(l string) string { return In(l).QuarantineHint() })
+}
+
+// QuarantineHint says "macOS then checks apps and installers when you first open them, as it does for Safari's downloads."
+// in the language of msgs.
+func (msgs Messages) QuarantineHint() string {
+	return Catalog.Format(msgs.locale, "quarantineHint", nil)
 }
 
 // Quit says "Quit Hayate"
@@ -1462,13 +1822,13 @@ func (msgs Messages) RemoveKeep() string {
 	return Catalog.Format(msgs.locale, "removeKeep", nil)
 }
 
-// RemoveTitle says "Remove Torrent?"
+// RemoveTitle says "Remove Download?"
 // in the language the app shows.
 func RemoveTitle() string {
 	return i18n.Say(func(l string) string { return In(l).RemoveTitle() })
 }
 
-// RemoveTitle says "Remove Torrent?"
+// RemoveTitle says "Remove Download?"
 // in the language of msgs.
 func (msgs Messages) RemoveTitle() string {
 	return Catalog.Format(msgs.locale, "removeTitle", nil)
@@ -1484,6 +1844,30 @@ func Reprobe() string {
 // in the language of msgs.
 func (msgs Messages) Reprobe() string {
 	return Catalog.Format(msgs.locale, "reprobe", nil)
+}
+
+// ResumableNo says "no: one connection, and it starts over if stopped"
+// in the language the app shows.
+func ResumableNo() string {
+	return i18n.Say(func(l string) string { return In(l).ResumableNo() })
+}
+
+// ResumableNo says "no: one connection, and it starts over if stopped"
+// in the language of msgs.
+func (msgs Messages) ResumableNo() string {
+	return Catalog.Format(msgs.locale, "resumableNo", nil)
+}
+
+// ResumableYes says "yes: the server takes ranges, so it downloads over many connections and resumes"
+// in the language the app shows.
+func ResumableYes() string {
+	return i18n.Say(func(l string) string { return In(l).ResumableYes() })
+}
+
+// ResumableYes says "yes: the server takes ranges, so it downloads over many connections and resumes"
+// in the language of msgs.
+func (msgs Messages) ResumableYes() string {
+	return Catalog.Format(msgs.locale, "resumableYes", nil)
 }
 
 // Resume says "Resume"
@@ -1678,18 +2062,6 @@ func (msgs Messages) SearchHint() string {
 	return Catalog.Format(msgs.locale, "searchHint", nil)
 }
 
-// Searching says "Searching…"
-// in the language the app shows.
-func Searching() string {
-	return i18n.Say(func(l string) string { return In(l).Searching() })
-}
-
-// Searching says "Searching…"
-// in the language of msgs.
-func (msgs Messages) Searching() string {
-	return Catalog.Format(msgs.locale, "searching", nil)
-}
-
 // SearchPlaceholder says "Search torrents"
 // in the language the app shows.
 func SearchPlaceholder() string {
@@ -1714,6 +2086,18 @@ func (msgs Messages) SearchSources() string {
 	return Catalog.Format(msgs.locale, "searchSources", nil)
 }
 
+// Searching says "Searching…"
+// in the language the app shows.
+func Searching() string {
+	return i18n.Say(func(l string) string { return In(l).Searching() })
+}
+
+// Searching says "Searching…"
+// in the language of msgs.
+func (msgs Messages) Searching() string {
+	return Catalog.Format(msgs.locale, "searching", nil)
+}
+
 // SeedAfter says "Seed after downloading"
 // in the language the app shows.
 func SeedAfter() string {
@@ -1726,6 +2110,42 @@ func (msgs Messages) SeedAfter() string {
 	return Catalog.Format(msgs.locale, "seedAfter", nil)
 }
 
+// SeedDefault says "As in Settings"
+// in the language the app shows.
+func SeedDefault() string {
+	return i18n.Say(func(l string) string { return In(l).SeedDefault() })
+}
+
+// SeedDefault says "As in Settings"
+// in the language of msgs.
+func (msgs Messages) SeedDefault() string {
+	return Catalog.Format(msgs.locale, "seedDefault", nil)
+}
+
+// SeedForever says "Forever"
+// in the language the app shows.
+func SeedForever() string {
+	return i18n.Say(func(l string) string { return In(l).SeedForever() })
+}
+
+// SeedForever says "Forever"
+// in the language of msgs.
+func (msgs Messages) SeedForever() string {
+	return Catalog.Format(msgs.locale, "seedForever", nil)
+}
+
+// SeedNone says "Don't seed"
+// in the language the app shows.
+func SeedNone() string {
+	return i18n.Say(func(l string) string { return In(l).SeedNone() })
+}
+
+// SeedNone says "Don't seed"
+// in the language of msgs.
+func (msgs Messages) SeedNone() string {
+	return Catalog.Format(msgs.locale, "seedNone", nil)
+}
+
 // Seeders says "{seeds} seeds, {peers} peers"
 // in the language the app shows.
 func Seeders(seeds int, peers int) string {
@@ -1736,6 +2156,54 @@ func Seeders(seeds int, peers int) string {
 // in the language of msgs.
 func (msgs Messages) Seeders(seeds int, peers int) string {
 	return Catalog.Format(msgs.locale, "seeders", map[string]any{"seeds": seeds, "peers": peers})
+}
+
+// Seeding says "Seeding"
+// in the language the app shows.
+func Seeding() string {
+	return i18n.Say(func(l string) string { return In(l).Seeding() })
+}
+
+// Seeding says "Seeding"
+// in the language of msgs.
+func (msgs Messages) Seeding() string {
+	return Catalog.Format(msgs.locale, "seeding", nil)
+}
+
+// SegmentLegend says "Blue: on disk · green: a connection is writing there · grey: still to come"
+// in the language the app shows.
+func SegmentLegend() string {
+	return i18n.Say(func(l string) string { return In(l).SegmentLegend() })
+}
+
+// SegmentLegend says "Blue: on disk · green: a connection is writing there · grey: still to come"
+// in the language of msgs.
+func (msgs Messages) SegmentLegend() string {
+	return Catalog.Format(msgs.locale, "segmentLegend", nil)
+}
+
+// SegmentsLine says "{segments} segments, {live} downloading now"
+// in the language the app shows.
+func SegmentsLine(segments int, live int) string {
+	return i18n.Say(func(l string) string { return In(l).SegmentsLine(segments, live) })
+}
+
+// SegmentsLine says "{segments} segments, {live} downloading now"
+// in the language of msgs.
+func (msgs Messages) SegmentsLine(segments int, live int) string {
+	return Catalog.Format(msgs.locale, "segmentsLine", map[string]any{"segments": segments, "live": live})
+}
+
+// Sequential says "Download torrents in order (preview while downloading)"
+// in the language the app shows.
+func Sequential() string {
+	return i18n.Say(func(l string) string { return In(l).Sequential() })
+}
+
+// Sequential says "Download torrents in order (preview while downloading)"
+// in the language of msgs.
+func (msgs Messages) Sequential() string {
+	return Catalog.Format(msgs.locale, "sequential", nil)
 }
 
 // Settings says "Settings"
@@ -1810,6 +2278,18 @@ func (msgs Messages) SizeOf(done string, total string) string {
 	return Catalog.Format(msgs.locale, "sizeOf", map[string]any{"done": done, "total": total})
 }
 
+// SortByType says "Sort web downloads into folders by type (Videos, Documents…)"
+// in the language the app shows.
+func SortByType() string {
+	return i18n.Say(func(l string) string { return In(l).SortByType() })
+}
+
+// SortByType says "Sort web downloads into folders by type (Videos, Documents…)"
+// in the language of msgs.
+func (msgs Messages) SortByType() string {
+	return Catalog.Format(msgs.locale, "sortByType", nil)
+}
+
 // SourcesFailed says "Some sources failed: {errors}"
 // in the language the app shows.
 func SourcesFailed(errors string) string {
@@ -1820,6 +2300,18 @@ func SourcesFailed(errors string) string {
 // in the language of msgs.
 func (msgs Messages) SourcesFailed(errors string) string {
 	return Catalog.Format(msgs.locale, "sourcesFailed", map[string]any{"errors": errors})
+}
+
+// StartPaused says "Add paused (choose a torrent's files first)"
+// in the language the app shows.
+func StartPaused() string {
+	return i18n.Say(func(l string) string { return In(l).StartPaused() })
+}
+
+// StartPaused says "Add paused (choose a torrent's files first)"
+// in the language of msgs.
+func (msgs Messages) StartPaused() string {
+	return Catalog.Format(msgs.locale, "startPaused", nil)
 }
 
 // Starting says "Starting…"
@@ -1834,6 +2326,18 @@ func (msgs Messages) Starting() string {
 	return Catalog.Format(msgs.locale, "starting", nil)
 }
 
+// StatusConnecting says "Connecting"
+// in the language the app shows.
+func StatusConnecting() string {
+	return i18n.Say(func(l string) string { return In(l).StatusConnecting() })
+}
+
+// StatusConnecting says "Connecting"
+// in the language of msgs.
+func (msgs Messages) StatusConnecting() string {
+	return Catalog.Format(msgs.locale, "statusConnecting", nil)
+}
+
 // StatusDone says "Done"
 // in the language the app shows.
 func StatusDone() string {
@@ -1844,6 +2348,18 @@ func StatusDone() string {
 // in the language of msgs.
 func (msgs Messages) StatusDone() string {
 	return Catalog.Format(msgs.locale, "statusDone", nil)
+}
+
+// StatusDownloading says "Downloading"
+// in the language the app shows.
+func StatusDownloading() string {
+	return i18n.Say(func(l string) string { return In(l).StatusDownloading() })
+}
+
+// StatusDownloading says "Downloading"
+// in the language of msgs.
+func (msgs Messages) StatusDownloading() string {
+	return Catalog.Format(msgs.locale, "statusDownloading", nil)
 }
 
 // StatusError says "Error"
@@ -1906,6 +2422,18 @@ func (msgs Messages) StatusSeeding() string {
 	return Catalog.Format(msgs.locale, "statusSeeding", nil)
 }
 
+// StatusVerifying says "Verifying"
+// in the language the app shows.
+func StatusVerifying() string {
+	return i18n.Say(func(l string) string { return In(l).StatusVerifying() })
+}
+
+// StatusVerifying says "Verifying"
+// in the language of msgs.
+func (msgs Messages) StatusVerifying() string {
+	return Catalog.Format(msgs.locale, "statusVerifying", nil)
+}
+
 // StopAtRatio says "Stop seeding at ratio (0: never)"
 // in the language the app shows.
 func StopAtRatio() string {
@@ -1916,6 +2444,18 @@ func StopAtRatio() string {
 // in the language of msgs.
 func (msgs Messages) StopAtRatio() string {
 	return Catalog.Format(msgs.locale, "stopAtRatio", nil)
+}
+
+// TabConnections says "Connections"
+// in the language the app shows.
+func TabConnections() string {
+	return i18n.Say(func(l string) string { return In(l).TabConnections() })
+}
+
+// TabConnections says "Connections"
+// in the language of msgs.
+func (msgs Messages) TabConnections() string {
+	return Catalog.Format(msgs.locale, "tabConnections", nil)
 }
 
 // TabFiles says "Files"
@@ -1966,6 +2506,54 @@ func (msgs Messages) TabTrackers() string {
 	return Catalog.Format(msgs.locale, "tabTrackers", nil)
 }
 
+// TaskLimit says "Speed limit (KB/s, 0: none)"
+// in the language the app shows.
+func TaskLimit() string {
+	return i18n.Say(func(l string) string { return In(l).TaskLimit() })
+}
+
+// TaskLimit says "Speed limit (KB/s, 0: none)"
+// in the language of msgs.
+func (msgs Messages) TaskLimit() string {
+	return Catalog.Format(msgs.locale, "taskLimit", nil)
+}
+
+// TaskOptions says "Download Options"
+// in the language the app shows.
+func TaskOptions() string {
+	return i18n.Say(func(l string) string { return In(l).TaskOptions() })
+}
+
+// TaskOptions says "Download Options"
+// in the language of msgs.
+func (msgs Messages) TaskOptions() string {
+	return Catalog.Format(msgs.locale, "taskOptions", nil)
+}
+
+// TaskOptionsMenu says "Options…"
+// in the language the app shows.
+func TaskOptionsMenu() string {
+	return i18n.Say(func(l string) string { return In(l).TaskOptionsMenu() })
+}
+
+// TaskOptionsMenu says "Options…"
+// in the language of msgs.
+func (msgs Messages) TaskOptionsMenu() string {
+	return Catalog.Format(msgs.locale, "taskOptionsMenu", nil)
+}
+
+// WatchClipboard says "Offer to download links I copy"
+// in the language the app shows.
+func WatchClipboard() string {
+	return i18n.Say(func(l string) string { return In(l).WatchClipboard() })
+}
+
+// WatchClipboard says "Offer to download links I copy"
+// in the language of msgs.
+func (msgs Messages) WatchClipboard() string {
+	return Catalog.Format(msgs.locale, "watchClipboard", nil)
+}
+
 // Yes says "yes"
 // in the language the app shows.
 func Yes() string {
@@ -1978,13 +2566,13 @@ func (msgs Messages) Yes() string {
 	return Catalog.Format(msgs.locale, "yes", nil)
 }
 
-// ZeroUnlimited says "0 means no limit. Limits apply when the client restarts on the next route change."
+// ZeroUnlimited says "0 means no limit. Limits shared by all downloads apply at once."
 // in the language the app shows.
 func ZeroUnlimited() string {
 	return i18n.Say(func(l string) string { return In(l).ZeroUnlimited() })
 }
 
-// ZeroUnlimited says "0 means no limit. Limits apply when the client restarts on the next route change."
+// ZeroUnlimited says "0 means no limit. Limits shared by all downloads apply at once."
 // in the language of msgs.
 func (msgs Messages) ZeroUnlimited() string {
 	return Catalog.Format(msgs.locale, "zeroUnlimited", nil)

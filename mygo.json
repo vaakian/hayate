@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "copyright": "© 2026 vaakian",
   "out": "build",
-  "urlSchemes": ["magnet"],
+  "urlSchemes": ["magnet", "hayate"],
   "fileAssociations": [
     { "ext": ["torrent"], "name": "BitTorrent Document", "mimeType": "application/x-bittorrent" }
   ],

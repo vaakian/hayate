@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/vaakian/hayate/internal/engine"
+	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/netenv"
 	msg "github.com/vaakian/hayate/locales"
 )
@@ -37,6 +38,7 @@ var (
 func (a *app) view() {
 	a.c = ui.Current()
 	a.startSampler()
+	a.startClipboardWatch()
 	ui.Watch(func() detailWant { return detailWant{a.selected.Get(), a.tab.Get()} }, func(w, _ detailWant) {
 		a.askDetails(w.id, w.tab)
 	})
@@ -61,6 +63,7 @@ func (a *app) view() {
 	a.addDialog()
 	a.removeDialog()
 	a.settingsDialog()
+	a.optionsDialog()
 	ui.ToastViewport(func(ui.Element) {})
 }
 
@@ -70,14 +73,32 @@ func (a *app) shortcuts() {
 	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.prefs.Set(true) })
 }
 
-// openAdd opens the add dialog, with a magnet link from the clipboard.
+// openAdd opens the add dialog, with a link from the clipboard.
 func (a *app) openAdd() {
-	if a.c != nil {
-		if t := strings.TrimSpace(a.c.Clipboard().Text()); strings.HasPrefix(strings.ToLower(t), "magnet:") && a.addText.Peek() == "" {
+	if a.c != nil && a.addText.Peek() == "" {
+		if t := strings.TrimSpace(a.c.Clipboard().Text()); isLink(t) {
 			a.addText.Set(t)
 		}
 	}
 	a.adding.Set(true)
+}
+
+// isLink tells whether text is one or more links this can download.
+func isLink(text string) bool {
+	ls := links(text)
+	if len(ls) == 0 || len(ls) > 200 {
+		return false
+	}
+	for _, l := range ls {
+		low := strings.ToLower(l)
+		if !strings.HasPrefix(low, "magnet:?") && !strings.HasPrefix(low, "http://") && !strings.HasPrefix(low, "https://") {
+			return false
+		}
+		if strings.ContainsAny(l, " \t") {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *app) sidebar() {
@@ -112,7 +133,7 @@ func button(ic *ui.SVG, tip string, onClick func()) ui.Element {
 func (a *app) tasksPage() {
 	none := func() bool { return a.selected.Get() == "" }
 	ui.Row().Style(toolbarSt).Children(func() {
-		button(icPlus, msg.AddTorrent(), a.openAdd)
+		button(icPlus, msg.NewDownload(), a.openAdd)
 		button(icPause, msg.PauseResume(), func() { a.togglePause(a.selected.Peek()) }).Disabled(none)
 		button(icTrash, msg.Remove(), func() { a.removing.Set(true) }).Disabled(none)
 		ui.Spacer()
@@ -142,7 +163,7 @@ func (a *app) emptyState() {
 			return msg.EmptyFilter()
 		}).Style(heading)
 		ui.Text(msg.EmptyHint()).Style(muted)
-		ui.PrimaryButton(msg.AddTorrent()).OnClick(a.openAdd)
+		ui.PrimaryButton(msg.NewDownload()).OnClick(a.openAdd)
 	})
 }
 
@@ -160,8 +181,13 @@ func (a *app) taskPath(id string) string {
 		return ""
 	}
 	st := ts.Peek()
-	if st.Name == "" {
+	switch {
+	case st.File != "":
+		return st.File
+	case st.Name == "":
 		return st.Dir
+	case st.Kind == engine.KindHTTP:
+		return st.Dir + "/" + st.Name + ".hayate"
 	}
 	return st.Dir + "/" + st.Name
 }
@@ -177,7 +203,8 @@ func (a *app) taskRow(id string, r ui.ListRow) {
 		})
 		ui.ProgressBar(func() float64 {
 			t := st()
-			if t.Status == engine.StatusMetadata || t.Status == engine.StatusQueued {
+			if t.Status == engine.StatusMetadata || t.Status == engine.StatusConnecting ||
+				(t.Status == engine.StatusDownloading && t.Size == 0) {
 				return -1
 			}
 			return t.Progress()
@@ -192,11 +219,20 @@ func (a *app) taskRow(id string, r ui.ListRow) {
 		}
 		m.Item(label).OnClick(func() { a.togglePause(id) })
 		m.Item(msg.ShowInFinder()).OnClick(func() { a.reveal(a.taskPath(id)) })
-		m.Item(msg.CopyMagnet()).OnClick(func() {
-			if a.c != nil {
-				a.c.Clipboard().SetText("magnet:?xt=urn:btih:" + id)
-			}
-		})
+		if httpdl.IsID(id) {
+			m.Item(msg.CopyLink()).OnClick(func() {
+				if a.c != nil {
+					a.c.Clipboard().SetText(a.stat(id).URL)
+				}
+			})
+		} else {
+			m.Item(msg.CopyMagnet()).OnClick(func() {
+				if a.c != nil {
+					a.c.Clipboard().SetText("magnet:?xt=urn:btih:" + id)
+				}
+			})
+		}
+		m.Item(msg.TaskOptionsMenu()).OnClick(func() { a.editOptions(id) })
 		m.Separator()
 		m.Item(msg.Remove()).OnClick(func() { a.selected.Set(id); a.removing.Set(true) })
 	})
@@ -213,7 +249,15 @@ func rowLine(t engine.TaskStats) string {
 	case t.Size > 0:
 		parts = append(parts, size(t.Size))
 	}
-	if t.Status == engine.StatusDownloading || t.Status == engine.StatusMetadata || t.Status == engine.StatusSeeding {
+	switch {
+	case t.Kind == engine.KindHTTP && t.Status == engine.StatusDownloading:
+		if t.Size == 0 {
+			parts = append(parts, size(t.Done))
+		}
+		parts = append(parts, "↓ "+rate(t.Down))
+		parts = append(parts, msg.ConnsOf(t.Peers))
+	case t.Kind == engine.KindHTTP:
+	case t.Status == engine.StatusDownloading || t.Status == engine.StatusMetadata || t.Status == engine.StatusSeeding:
 		parts = append(parts, "↓ "+rate(t.Down)+"  ↑ "+rate(t.Up))
 		parts = append(parts, msg.PeersOf(t.Peers, t.Known))
 	}
@@ -232,7 +276,14 @@ func statusName(t engine.TaskStats) string {
 		return msg.StatusQueued()
 	case engine.StatusMetadata:
 		return msg.StatusMetadata()
+	case engine.StatusConnecting:
+		return msg.StatusConnecting()
+	case engine.StatusVerifying:
+		return msg.StatusVerifying()
 	case engine.StatusDownloading:
+		if t.Size == 0 {
+			return msg.StatusDownloading()
+		}
 		return pct(t.Progress())
 	case engine.StatusSeeding:
 		return msg.StatusSeeding()
@@ -256,7 +307,7 @@ func statusIcon(st engine.Status) *ui.SVG {
 		return icPaused
 	case engine.StatusError:
 		return icError
-	case engine.StatusMetadata, engine.StatusQueued:
+	case engine.StatusMetadata, engine.StatusQueued, engine.StatusConnecting, engine.StatusVerifying:
 		return icMetadata
 	}
 	return icDown
@@ -264,7 +315,7 @@ func statusIcon(st engine.Status) *ui.SVG {
 
 func statusColor(st engine.Status) s.Color {
 	switch st {
-	case engine.StatusDownloading:
+	case engine.StatusDownloading, engine.StatusConnecting, engine.StatusVerifying:
 		return s.Palette.Accent
 	case engine.StatusSeeding, engine.StatusDone:
 		return s.Palette.Success

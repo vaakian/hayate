@@ -2,12 +2,14 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/vaakian/hayate/internal/engine"
+	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/probe"
 	msg "github.com/vaakian/hayate/locales"
 )
@@ -17,23 +19,53 @@ var (
 	buttons  = s.Of(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.PaddingTop(4))
 )
 
+// seedChoices are the add dialog's seeding options: the setting, not at
+// all, forever.
+const (
+	seedDefault = iota
+	seedNone
+	seedForever
+)
+
 func (a *app) addDialog() {
 	ui.Dialog(a.adding, func(ui.Element) {
-		ui.Column().Style(dialogSt).Children(func() {
-			ui.Text(msg.AddTorrent()).Style(title)
+		st := a.eng.Settings()
+		dir := ui.NewSignal(st.DownloadDir)
+		conns := ui.NewSignal(float64(st.Conns()))
+		limit := ui.NewSignal(0.0)
+		sum := ui.NewSignal("")
+		headers := ui.NewSignal("")
+		seq := ui.NewSignal(false)
+		seed := ui.NewSignal(seedDefault)
+		paused := ui.NewSignal(false)
+		ui.Column().Style(dialogSt, s.Width(560)).Children(func() {
+			ui.Text(msg.NewDownload()).Style(title)
 			ui.Text(msg.AddHint()).Style(muted, s.Wrap(true))
-			ui.TextArea(a.addText).Placeholder("magnet:?xt=urn:btih:…").Lines(4, 10).Label(msg.AddTorrent())
-			dir := ui.NewSignal(a.eng.Settings().DownloadDir)
+			ui.TextArea(a.addText).Placeholder("https://…  magnet:?xt=…").Lines(4, 10).Label(msg.NewDownload())
 			ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Icon(icFolder).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.TextMuted))
 				ui.Text(dir).Style(s.Grow(1), s.Width(0), s.FontSize(12), s.NoWrap(true), s.Ellipsis("…"))
 				ui.Button(msg.Change()).OnClick(func() {
 					if d := a.chooseDir(dir.Peek()); d != "" {
 						dir.Set(d)
-						st := a.eng.Settings()
-						st.DownloadDir = d
-						a.eng.SetSettings(st)
 					}
+				})
+			})
+			ui.Collapsible(msg.Options(), a.addOpts, func() {
+				ui.Column().Style(s.Gap(9), s.PaddingTop(4)).Children(func() {
+					numRow(msg.Connections(), conns, 1, 32, 1)
+					numRow(msg.TaskLimit(), limit, 0, 10_000_000, 100)
+					ui.Text(msg.Checksum()).Style(fieldKey, s.Width(s.Auto))
+					ui.TextInput(sum).Placeholder("sha256:…").Label(msg.Checksum())
+					ui.Text(msg.Headers()).Style(fieldKey, s.Width(s.Auto))
+					ui.TextArea(headers).Placeholder("Referer: https://…\nCookie: …").Lines(2, 5).Label(msg.Headers())
+					ui.Switch(seq, msg.Sequential())
+					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Text(msg.Seeding()).Style(s.FontSize(13), s.Grow(1))
+						ui.Segmented(seed, msg.SeedDefault(), msg.SeedNone(), msg.SeedForever()).Label(msg.Seeding())
+					})
+					ui.Switch(paused, msg.StartPaused())
+					ui.Text(msg.OptionsHint()).Style(small, s.Wrap(true))
 				})
 			})
 			ui.Row().Style(buttons).Children(func() {
@@ -45,16 +77,130 @@ func (a *app) addDialog() {
 				})
 				ui.Spacer()
 				ui.Button(msg.Cancel()).OnClick(func() { a.adding.Set(false) })
-				ui.PrimaryButton(msg.Add()).Disabled(func() bool { return strings.TrimSpace(a.addText.Get()) == "" }).
+				ui.PrimaryButton(msg.Download()).Disabled(func() bool { return strings.TrimSpace(a.addText.Get()) == "" }).
 					OnClick(func() {
+						o := engine.AddOptions{
+							HTTP: httpdl.Options{
+								Connections: int(conns.Peek()),
+								Checksum:    strings.TrimSpace(sum.Peek()),
+								Header:      parseHeaders(headers.Peek()),
+							},
+							LimitKBps:  int(limit.Peek()),
+							Sequential: seq.Peek(),
+							SeedRatio:  seedRatio(seed.Peek()),
+							Paused:     paused.Peek(),
+						}
+						if d := dir.Peek(); d != st.DownloadDir {
+							o.Dir = d
+						}
 						text := a.addText.Peek()
 						a.addText.Set("")
 						a.adding.Set(false)
-						a.addInput(text)
+						a.addInputWith(text, o)
 					})
 			})
 		})
 	})
+}
+
+// numRow is a labeled number input.
+func numRow(label string, v *ui.Signal[float64], lo, hi, step float64) {
+	ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Text(label).Style(s.FontSize(13), s.Grow(1))
+		ui.NumberInput(v, lo, hi, step).Label(label).Style(s.Width(140))
+	})
+}
+
+// seedRatio is the ratio a seeding choice stands for: nil for the
+// setting's, 0 for none, -1 for forever.
+func seedRatio(choice int) *float64 {
+	var r float64
+	switch choice {
+	case seedNone:
+		r = 0
+	case seedForever:
+		r = -1
+	default:
+		return nil
+	}
+	return &r
+}
+
+func seedChoice(r *float64) int {
+	switch {
+	case r == nil:
+		return seedDefault
+	case *r < 0:
+		return seedForever
+	case *r == 0:
+		return seedNone
+	}
+	return seedDefault
+}
+
+// parseHeaders reads "Name: value" lines.
+func parseHeaders(text string) map[string]string {
+	h := map[string]string{}
+	for _, line := range strings.Split(text, "\n") {
+		k, v, ok := strings.Cut(line, ":")
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		if ok && k != "" && !strings.ContainsAny(k, " \t") {
+			h[http.CanonicalHeaderKey(k)] = v
+		}
+	}
+	if len(h) == 0 {
+		return nil
+	}
+	return h
+}
+
+// optionsDialog changes a task's own options as it runs.
+func (a *app) optionsDialog() {
+	ui.Dialog(a.editing, func(ui.Element) {
+		id := a.editID
+		o := a.eng.TaskOptions(id)
+		web := httpdl.IsID(id)
+		conns := ui.NewSignal(float64(max(o.HTTP.Connections, 1)))
+		limit := ui.NewSignal(float64(o.LimitKBps))
+		seq := ui.NewSignal(o.Sequential)
+		seed := ui.NewSignal(seedChoice(o.SeedRatio))
+		ui.Column().Style(dialogSt, s.Width(460)).Children(func() {
+			ui.Text(msg.TaskOptions()).Style(title)
+			ui.Text(a.stat(id).Name).Style(muted, s.Wrap(true))
+			if web {
+				numRow(msg.Connections(), conns, 1, 32, 1)
+			}
+			numRow(msg.TaskLimit(), limit, 0, 10_000_000, 100)
+			if !web {
+				ui.Switch(seq, msg.Sequential())
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(msg.Seeding()).Style(s.FontSize(13), s.Grow(1))
+					ui.Segmented(seed, msg.SeedDefault(), msg.SeedNone(), msg.SeedForever()).Label(msg.Seeding())
+				})
+			}
+			ui.Text(msg.ZeroUnlimited()).Style(small)
+			ui.Row().Style(buttons).Children(func() {
+				ui.Spacer()
+				ui.Button(msg.Cancel()).OnClick(func() { a.editing.Set(false) })
+				ui.PrimaryButton(msg.Save()).OnClick(func() {
+					n := o
+					n.HTTP.Connections = int(conns.Peek())
+					n.LimitKBps = int(limit.Peek())
+					n.Sequential = seq.Peek()
+					n.SeedRatio = seedRatio(seed.Peek())
+					a.eng.SetTaskOptions(id, n)
+					a.editing.Set(false)
+					a.poke()
+				})
+			})
+		})
+	})
+}
+
+// editOptions opens a task's options.
+func (a *app) editOptions(id string) {
+	a.editID = id
+	a.editing.Set(true)
 }
 
 func (a *app) removeDialog() {
@@ -86,9 +232,15 @@ func (a *app) settingsDialog() {
 	ui.Dialog(a.prefs, func(ui.Element) {
 		st := a.eng.Settings()
 		dir := ui.NewSignal(st.DownloadDir)
+		sortType := ui.NewSignal(st.SortByType)
+		awake := ui.NewSignal(st.KeepAwake)
+		clip := ui.NewSignal(st.WatchClipboard)
 		mode := ui.NewSignal(modeIndex(st.Mode))
 		downKB := ui.NewSignal(float64(st.MaxDownKBps))
 		upKB := ui.NewSignal(float64(st.MaxUpKBps))
+		active := ui.NewSignal(float64(st.Active()))
+		conns := ui.NewSignal(float64(st.Conns()))
+		quarantine := ui.NewSignal(!st.NoQuarantine)
 		port := ui.NewSignal(float64(st.ListenPort))
 		seed := ui.NewSignal(st.Seed)
 		ratio := ui.NewSignal(st.SeedRatio)
@@ -96,76 +248,93 @@ func (a *app) settingsDialog() {
 		archive := ui.NewSignal(st.Archive)
 		ix := ui.NewSignal(formatIndexers(st.Indexers))
 		tab := ui.NewSignal(0)
+		panel := func(fn func()) func() {
+			return func() { ui.Column().Style(s.Gap(10), s.PaddingTop(6)).Children(fn) }
+		}
 
-		ui.Column().Style(dialogSt, s.Width(560)).Children(func() {
+		ui.Column().Style(dialogSt, s.Width(600)).Children(func() {
 			ui.Text(msg.Settings()).Style(title)
-			ui.Tabs(tab, msg.PrefsGeneral(), msg.PrefsNetwork(), msg.PrefsSearch())
-			ui.TabPanels(tab, func() {
-				ui.Column().Style(s.Gap(10), s.PaddingTop(6)).Children(func() {
-					ui.Text(msg.DownloadFolder()).Style(fieldKey)
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-						ui.Text(dir).Style(s.Grow(1), s.Width(0), s.FontSize(12), s.NoWrap(true), s.Ellipsis("…"))
-						ui.Button(msg.Change()).OnClick(func() {
-							if d := a.chooseDir(dir.Peek()); d != "" {
-								dir.Set(d)
-							}
-						})
-					})
-					ui.Switch(seed, msg.SeedAfter())
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-						ui.Text(msg.StopAtRatio()).Style(s.FontSize(13), s.Grow(1))
-						ui.NumberInput(ratio, 0, 100, 0.5).Label(msg.StopAtRatio()).Style(s.Width(110))
-					})
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-						ui.Text(msg.MaxDown()).Style(s.FontSize(13), s.Grow(1))
-						ui.NumberInput(downKB, 0, 10_000_000, 100).Label(msg.MaxDown()).Style(s.Width(140))
-					})
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-						ui.Text(msg.MaxUp()).Style(s.FontSize(13), s.Grow(1))
-						ui.NumberInput(upKB, 0, 10_000_000, 100).Label(msg.MaxUp()).Style(s.Width(140))
-					})
-					ui.Text(msg.ZeroUnlimited()).Style(small)
-				})
-			}, func() {
-				ui.Column().Style(s.Gap(10), s.PaddingTop(6)).Children(func() {
-					ui.Text(msg.RouteMode()).Style(fieldKey)
-					ui.Segmented(mode, msg.ModeAuto(), msg.ModeDirect(), msg.ModeSystem(), msg.ModeProxy()).Label(msg.RouteMode())
-					ui.Text(func() string {
-						switch mode.Get() {
-						case 1:
-							return msg.ModeDirectHint()
-						case 2:
-							return msg.ModeSystemHint()
-						case 3:
-							return msg.ModeProxyHint()
+			ui.Tabs(tab, msg.PrefsGeneral(), msg.PrefsWeb(), msg.PrefsTorrents(), msg.PrefsNetwork(), msg.PrefsSearch())
+			ui.TabPanels(tab, panel(func() {
+				ui.Text(msg.DownloadFolder()).Style(fieldKey, s.Width(s.Auto))
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(dir).Style(s.Grow(1), s.Width(0), s.FontSize(12), s.NoWrap(true), s.Ellipsis("…"))
+					ui.Button(msg.Change()).OnClick(func() {
+						if d := a.chooseDir(dir.Peek()); d != "" {
+							dir.Set(d)
 						}
-						return msg.ModeAutoHint()
-					}).Style(small, s.Wrap(true))
-					ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
-						ui.Text(msg.ListenPort()).Style(s.FontSize(13), s.Grow(1))
-						ui.NumberInput(port, 1024, 65535, 1).Label(msg.ListenPort()).Style(s.Width(120))
 					})
-					ui.Switch(extra, msg.ExtraTrackers())
-					ui.Text(msg.ExtraTrackersHint()).Style(small, s.Wrap(true))
 				})
-			}, func() {
-				ui.Column().Style(s.Gap(10), s.PaddingTop(6)).Children(func() {
-					ui.Switch(archive, msg.SearchArchive())
-					ui.Text(msg.Indexers()).Style(fieldKey)
-					ui.TextArea(ix).Placeholder("Jackett | http://127.0.0.1:9117/api/v2.0/indexers/all/results/torznab/api | APIKEY").
-						Lines(3, 6).Label(msg.Indexers())
-					ui.Text(msg.IndexersHint()).Style(small, s.Wrap(true))
+				ui.Switch(sortType, msg.SortByType())
+				numRow(msg.MaxDown(), downKB, 0, 10_000_000, 100)
+				numRow(msg.MaxUp(), upKB, 0, 10_000_000, 100)
+				ui.Text(msg.ZeroUnlimited()).Style(small, s.Wrap(true))
+				ui.Switch(awake, msg.KeepAwake())
+				ui.Switch(clip, msg.WatchClipboard())
+			}), panel(func() {
+				numRow(msg.MaxActive(), active, 1, 20, 1)
+				numRow(msg.ConnectionsPer(), conns, 1, 32, 1)
+				ui.Text(msg.ConnectionsHint()).Style(small, s.Wrap(true))
+				ui.Switch(quarantine, msg.Quarantine())
+				ui.Text(msg.QuarantineHint()).Style(small, s.Wrap(true))
+				ui.Text(msg.BrowserHint()).Style(small, s.Wrap(true))
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					ui.Button(msg.CopyBookmarklet()).OnClick(func() {
+						if a.c != nil {
+							a.c.Clipboard().SetText(bookmarklet)
+							a.toast(msg.Copied())
+						}
+					})
 				})
-			})
+			}), panel(func() {
+				ui.Switch(seed, msg.SeedAfter())
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(msg.StopAtRatio()).Style(s.FontSize(13), s.Grow(1))
+					ui.NumberInput(ratio, 0, 100, 0.5).Label(msg.StopAtRatio()).Style(s.Width(110))
+				})
+				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(msg.ListenPort()).Style(s.FontSize(13), s.Grow(1))
+					ui.NumberInput(port, 1024, 65535, 1).Label(msg.ListenPort()).Style(s.Width(120))
+				})
+				ui.Switch(extra, msg.ExtraTrackers())
+				ui.Text(msg.ExtraTrackersHint()).Style(small, s.Wrap(true))
+			}), panel(func() {
+				ui.Text(msg.RouteMode()).Style(fieldKey, s.Width(s.Auto))
+				ui.Segmented(mode, msg.ModeAuto(), msg.ModeDirect(), msg.ModeSystem(), msg.ModeProxy()).Label(msg.RouteMode())
+				ui.Text(func() string {
+					switch mode.Get() {
+					case 1:
+						return msg.ModeDirectHint()
+					case 2:
+						return msg.ModeSystemHint()
+					case 3:
+						return msg.ModeProxyHint()
+					}
+					return msg.ModeAutoHint()
+				}).Style(small, s.Wrap(true))
+				ui.Text(msg.ModeWebHint()).Style(small, s.Wrap(true))
+			}), panel(func() {
+				ui.Switch(archive, msg.SearchArchive())
+				ui.Text(msg.Indexers()).Style(fieldKey, s.Width(s.Auto))
+				ui.TextArea(ix).Placeholder("Jackett | http://127.0.0.1:9117/api/v2.0/indexers/all/results/torznab/api | APIKEY").
+					Lines(3, 6).Label(msg.Indexers())
+				ui.Text(msg.IndexersHint()).Style(small, s.Wrap(true))
+			}))
 			ui.Row().Style(buttons).Children(func() {
 				ui.Spacer()
 				ui.Button(msg.Cancel()).OnClick(func() { a.prefs.Set(false) })
 				ui.PrimaryButton(msg.Save()).OnClick(func() {
 					n := a.eng.Settings()
 					n.DownloadDir = dir.Peek()
+					n.SortByType = sortType.Peek()
+					n.KeepAwake = awake.Peek()
+					n.WatchClipboard = clip.Peek()
 					n.Mode = modeFromIndex(mode.Peek())
 					n.MaxDownKBps = int(downKB.Peek())
 					n.MaxUpKBps = int(upKB.Peek())
+					n.MaxActive = int(active.Peek())
+					n.Connections = int(conns.Peek())
+					n.NoQuarantine = !quarantine.Peek()
 					n.ListenPort = int(port.Peek())
 					n.Seed = seed.Peek()
 					n.SeedRatio = ratio.Peek()
@@ -181,6 +350,11 @@ func (a *app) settingsDialog() {
 		})
 	})
 }
+
+// bookmarklet sends the page open in a browser to Hayate: a link from it
+// when one is selected, else the page itself.
+const bookmarklet = "javascript:(()=>{const s=String(getSelection()).trim();" +
+	"location.href='hayate://add?url='+encodeURIComponent(/^(https?:|magnet:)/.test(s)?s:location.href)})()"
 
 func modeFromIndex(i int) probe.Mode {
 	if i < 0 || i >= len(probe.Modes) {

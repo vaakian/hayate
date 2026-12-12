@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/vaakian/hayate/internal/engine"
+	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/search"
 )
 
@@ -21,6 +22,10 @@ type Engine interface {
 	AddMagnet(uri, dir string) (string, error)
 	AddTorrentFile(path, dir string) (string, error)
 	AddTorrentURL(ctx context.Context, link, dir string) (string, error)
+	AddURL(ctx context.Context, link string, o engine.AddOptions) (string, error)
+	SetTaskOptions(id string, o engine.AddOptions)
+	TaskOptions(id string) engine.AddOptions
+	HTTPDetail(id string) (httpdl.Stats, bool)
 	SetPaused(id string, paused bool)
 	Remove(id string, deleteFiles bool) error
 	SetFileWanted(id string, index int, wanted bool)
@@ -91,10 +96,14 @@ type app struct {
 	peers    *ui.Signal[[]engine.PeerInfo]
 	files    *ui.Signal[[]engine.FileInfo]
 	trackers *ui.Signal[[]engine.TrackerInfo]
+	conn     *ui.Signal[httpdl.Stats]
 	detailH  *ui.Signal[float32]
 
 	adding   *ui.Signal[bool]
 	addText  *ui.Signal[string]
+	addOpts  *ui.Signal[bool] // the add dialog's options are open
+	editing  *ui.Signal[bool] // the task options dialog
+	editID   string
 	removing *ui.Signal[bool]
 	prefs    *ui.Signal[bool]
 
@@ -138,6 +147,9 @@ func newApp(eng Engine) *app {
 		peers:       ui.NewSignalFunc([]engine.PeerInfo(nil), nil),
 		files:       ui.NewSignalFunc([]engine.FileInfo(nil), nil),
 		trackers:    ui.NewSignalFunc([]engine.TrackerInfo(nil), nil),
+		conn:        ui.NewSignalFunc(httpdl.Stats{}, nil),
+		addOpts:     ui.NewSignal(false),
+		editing:     ui.NewSignal(false),
 		detailH:     ui.NewSignal(float32(260)),
 		adding:      ui.NewSignal(false),
 		addText:     ui.NewSignal(""),
@@ -165,6 +177,7 @@ type sample struct {
 	peers    []engine.PeerInfo
 	files    []engine.FileInfo
 	trackers []engine.TrackerInfo
+	conn     httpdl.Stats
 }
 
 // read takes a sample. It runs on the sampler's goroutine.
@@ -174,12 +187,14 @@ func (a *app) read() sample {
 	a.wantMu.Unlock()
 	sm := sample{snap: a.eng.Sample(), finished: a.eng.Finished(), want: w}
 	if w.id != "" {
-		switch w.tab {
-		case tabPeers:
+		switch {
+		case httpdl.IsID(w.id):
+			sm.conn, _ = a.eng.HTTPDetail(w.id)
+		case w.tab == tabPeers:
 			sm.peers = a.eng.Peers(w.id)
-		case tabFiles:
+		case w.tab == tabFiles:
 			sm.files = a.eng.Files(w.id)
-		case tabTrackers:
+		case w.tab == tabTrackers:
 			sm.trackers = a.eng.Trackers(w.id)
 		}
 	}
@@ -226,7 +241,7 @@ func (a *app) askDetails(id string, tab int) {
 // apply shows a sample. It runs on the main thread.
 func (a *app) apply(sm sample) {
 	var es []entry
-	var active int
+	var n int
 	for _, ts := range sm.snap.Tasks {
 		sig, ok := a.stats[ts.ID]
 		if !ok {
@@ -236,8 +251,8 @@ func (a *app) apply(sm sample) {
 			sig.Set(ts)
 		}
 		es = append(es, entry{ID: ts.ID, Name: ts.Name, Status: ts.Status})
-		if ts.Status == engine.StatusDownloading || ts.Status == engine.StatusMetadata {
-			active++
+		if active(ts.Status) {
+			n++
 		}
 	}
 	for id := range a.stats {
@@ -253,7 +268,9 @@ func (a *app) apply(sm sample) {
 	a.up.Set(sm.snap.Up)
 	a.net.Set(netView{sm.snap})
 	cur := detailWant{a.selected.Peek(), a.tab.Peek()}
-	if sm.want == cur && cur.id != "" {
+	if sm.want == cur && cur.id != "" && httpdl.IsID(cur.id) {
+		a.conn.Set(sm.conn)
+	} else if sm.want == cur && cur.id != "" {
 		switch cur.tab {
 		case tabPeers:
 			a.peers.Set(sm.peers)
@@ -266,7 +283,7 @@ func (a *app) apply(sm sample) {
 	for _, name := range sm.finished {
 		a.finished(name)
 	}
-	a.onTotals(sm.snap.Down, sm.snap.Up, active)
+	a.onTotals(sm.snap.Down, sm.snap.Up, n)
 }
 
 // stat returns a task's live stats.
@@ -277,11 +294,20 @@ func (a *app) stat(id string) engine.TaskStats {
 	return engine.TaskStats{}
 }
 
+// active tells whether a task is getting data.
+func active(st engine.Status) bool {
+	switch st {
+	case engine.StatusDownloading, engine.StatusMetadata, engine.StatusConnecting, engine.StatusVerifying:
+		return true
+	}
+	return false
+}
+
 // matches tells whether a page shows a task.
 func matches(page string, st engine.Status) bool {
 	switch page {
 	case pageDownloading:
-		return st == engine.StatusDownloading || st == engine.StatusMetadata || st == engine.StatusQueued
+		return active(st) || st == engine.StatusQueued
 	case pageSeeding:
 		return st == engine.StatusSeeding
 	case pageDone:

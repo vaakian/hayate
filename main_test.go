@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/vaakian/hayate/internal/engine"
+	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/netenv"
 	"github.com/vaakian/hayate/internal/probe"
 )
@@ -28,6 +29,10 @@ type fakeEngine struct {
 	removed  []string
 	wanted   map[int]bool
 	reprobes int
+	urls     []string
+	opts     []engine.AddOptions
+	taskOpts map[string]engine.AddOptions
+	detail   httpdl.Stats
 }
 
 func newFake() *fakeEngine {
@@ -56,6 +61,7 @@ func newFake() *fakeEngine {
 		settings: engine.DefaultSettings("/tmp/dl"),
 		paused:   map[string]bool{},
 		wanted:   map[int]bool{},
+		taskOpts: map[string]engine.AddOptions{},
 	}
 }
 
@@ -84,6 +90,31 @@ func (f *fakeEngine) AddTorrentFile(path, dir string) (string, error) {
 	return "id", nil
 }
 func (f *fakeEngine) AddTorrentURL(context.Context, string, string) (string, error) { return "id", nil }
+func (f *fakeEngine) AddURL(_ context.Context, link string, o engine.AddOptions) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.urls = append(f.urls, link)
+	f.opts = append(f.opts, o)
+	if strings.HasPrefix(link, "magnet:") {
+		f.magnets = append(f.magnets, link)
+	}
+	return "h-1", nil
+}
+func (f *fakeEngine) SetTaskOptions(id string, o engine.AddOptions) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.taskOpts[id] = o
+}
+func (f *fakeEngine) TaskOptions(id string) engine.AddOptions {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.taskOpts[id]
+}
+func (f *fakeEngine) HTTPDetail(id string) (httpdl.Stats, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.detail, f.detail.ID == id
+}
 func (f *fakeEngine) SetPaused(id string, p bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -231,12 +262,96 @@ func TestAddMagnet(t *testing.T) {
 	tt.Frame()
 	a.addText.Set("magnet:?xt=urn:btih:" + strings.Repeat("ab", 20) + "\n\n/tmp/x.torrent")
 	tt.Frame()
-	if err := tt.Click("Add"); err != nil {
+	if err := tt.Click("Download"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if len(f.magnets) != 1 || len(f.files) != 1 || a.adding.Peek() {
 		t.Fatalf("magnets %v files %v open %v", f.magnets, f.files, a.adding.Peek())
+	}
+}
+
+func TestAddWebLinkWithOptions(t *testing.T) {
+	a, f, tt := setup(t)
+	a.openAdd()
+	tt.Frame()
+	a.addText.Set("https://example.com/a.iso\nhayate://add?url=https%3A%2F%2Fexample.com%2Fb.zip")
+	a.addOpts.Set(true)
+	tt.Frame()
+	if !tt.HasText("Connections") || !tt.HasText("Add paused (choose a torrent's files first)") {
+		t.Fatal("options not shown")
+	}
+	tt.Click("Download")
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		f.mu.Lock()
+		n := len(f.urls)
+		f.mu.Unlock()
+		if n == 2 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.urls) != 2 || f.urls[1] != "https://example.com/b.zip" {
+		t.Fatalf("urls %v", f.urls)
+	}
+	if f.opts[0].HTTP.Connections != 8 {
+		t.Errorf("connections %d", f.opts[0].HTTP.Connections)
+	}
+}
+
+var web = engine.TaskStats{ID: "h-1", Kind: engine.KindHTTP, Name: "big.iso", Status: engine.StatusDownloading,
+	Size: 4 << 30, Done: 1 << 30, Down: 30e6, Peers: 8, Dir: "/tmp/dl", URL: "https://example.com/big.iso", Resumable: true}
+
+func TestWebTaskRowAndDetail(t *testing.T) {
+	a, f, tt := setup(t)
+	f.set(web)
+	f.detail = httpdl.Stats{ID: "h-1", Size: 4 << 30, Status: httpdl.StatusDownloading,
+		Paths:    []httpdl.PathShare{{Path: "direct via en0", Conns: 6, Rate: 25e6, Bytes: 900 << 20}, {Path: "system route", Conns: 2, Rate: 5e6, Bytes: 124 << 20}},
+		Segments: []httpdl.SegInfo{{Start: 0, Pos: 1 << 29, End: 2 << 30, Active: true}, {Start: 2 << 30, Pos: 5 << 29, End: 4 << 30, Active: true}}}
+	a.refresh()
+	tt.Frame()
+	if !tt.HasText("8 connections") {
+		t.Fatalf("row: %v", tt.Texts())
+	}
+	a.selected.Set("h-1")
+	tt.Frame()
+	if !tt.HasText("https://example.com/big.iso") {
+		t.Fatal("no link in general tab")
+	}
+	tt.Click("Connections")
+	tt.Frame()
+	a.refresh()
+	tt.Frame()
+	for _, want := range []string{"2 segments, 2 downloading now", "direct via en0", "6 connections", "system route"} {
+		if !tt.HasText(want) {
+			t.Errorf("no %q", want)
+		}
+	}
+}
+
+func TestLinks(t *testing.T) {
+	got := links("  https://a/x \n\nhayate://add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Aab&url=https%3A%2F%2Fb%2Fy\n/tmp/z.torrent")
+	want := []string{"https://a/x", "magnet:?xt=urn:btih:ab", "https://b/y", "/tmp/z.torrent"}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("%q", got)
+	}
+	if !isLink("https://a/b.zip\nmagnet:?xt=urn:btih:ab") || isLink("hello world") || isLink("https://a b") {
+		t.Fatal("isLink")
+	}
+	h := parseHeaders("referer: https://a/\nCookie: k=v; x=y\nbad line\n")
+	if h["Referer"] != "https://a/" || h["Cookie"] != "k=v; x=y" || len(h) != 2 {
+		t.Fatalf("%v", h)
+	}
+}
+
+func TestSegmentMap(t *testing.T) {
+	st := httpdl.Stats{Size: 100, Segments: []httpdl.SegInfo{{Start: 0, Pos: 50, End: 50}, {Start: 50, Pos: 60, End: 100, Active: true}}}
+	m := segmentMap(st, 10)
+	if m[0] != cellDone || m[4] != cellDone || m[6] != cellActive || m[9] != cellEmpty {
+		t.Fatalf("%v", m)
 	}
 }
 

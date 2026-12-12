@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/vaakian/hayate/internal/engine"
+	"github.com/vaakian/hayate/internal/httpdl"
 	msg "github.com/vaakian/hayate/locales"
 )
 
@@ -27,6 +28,17 @@ func field(key string, fn func() string) {
 
 // detail is the pane under the list, about the chosen task.
 func (a *app) detail() {
+	web := ui.NewMemo(func() bool { return httpdl.IsID(a.selected.Get()) })
+	ui.Watch(web.Get, func(w, _ bool) {
+		if w && a.tab.Peek() > tabConnections {
+			a.tab.Set(tabWebGeneral)
+		}
+	})
+	ui.Show(web, a.webDetail, a.torrentDetail)
+}
+
+// torrentDetail is the pane under the list for a torrent.
+func (a *app) torrentDetail() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Tabs(a.tab, msg.TabGeneral(), msg.TabPeers(), msg.TabFiles(), msg.TabTrackers()).Style(s.Padding(6, 12, 0, 12))
 		ui.TabPanels(a.tab, a.generalTab, a.peersTab, a.filesTab, a.trackersTab)
@@ -68,6 +80,7 @@ func (a *app) generalTab() {
 						a.c.Clipboard().SetText("magnet:?xt=urn:btih:" + a.selected.Peek())
 					}
 				})
+				ui.Button(msg.TaskOptionsMenu()).OnClick(func() { a.editOptions(a.selected.Peek()) })
 			})
 		})
 	})

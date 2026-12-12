@@ -127,6 +127,8 @@ func (t *task) state() string { return filepath.Join(t.d.stateDir, t.id+".json")
 
 // connections is how many connections the task opens.
 func (t *task) connections() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.opts.Connections > 0 {
 		return min(t.opts.Connections, 32)
 	}
@@ -419,7 +421,6 @@ func (t *task) segmented(ctx context.Context, f *os.File) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	lastFlush := time.Now()
-	n := t.connections()
 
 	start := func(s *segment, p *pathState) {
 		wctx, cancel := context.WithCancelCause(ctx)
@@ -441,7 +442,7 @@ func (t *task) segmented(ctx context.Context, f *os.File) {
 	// fill starts connections up to n: on segments waiting, else on the
 	// tail of the one with most time left.
 	fill := func() {
-		for active() < n {
+		for n := t.connections(); active() < n; {
 			t.mu.Lock()
 			var next *segment
 			for _, s := range t.segs {
@@ -742,7 +743,10 @@ func (t *task) fetch(ctx context.Context, f *os.File, s *segment, p *pathState) 
 
 // wait takes n bytes from the speed limits.
 func (t *task) wait(ctx context.Context, n int) error {
-	for _, l := range []*rate.Limiter{t.d.Limit, t.limiter} {
+	t.mu.Lock()
+	own := t.limiter
+	t.mu.Unlock()
+	for _, l := range []*rate.Limiter{t.d.Limit, own} {
 		if l == nil || l.Limit() == rate.Inf {
 			continue
 		}

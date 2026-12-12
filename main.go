@@ -1,7 +1,8 @@
-// Hayate is a BitTorrent downloader for macOS that finds the fastest way
-// out of whatever network the Mac is on: around a VPN's TUN device when
-// peers are faster directly, through it when they're not, through a proxy
-// when nothing else gets out. Its interface is native UI drawn by MyGo.
+// Hayate is a download manager for macOS — web downloads over many
+// connections and BitTorrent — that finds the fastest way out of whatever
+// network the Mac is on: around a VPN's TUN device when servers and peers
+// are faster directly, through it when they're not, through a proxy when
+// nothing else gets out. Its interface is native UI drawn by MyGo.
 package main
 
 import (
@@ -89,11 +90,21 @@ func main() {
 		}
 		return dirs[0]
 	}
+	// Keep the Mac awake while something downloads, if the setting says.
+	var release func()
 	a.onTotals = func(down, up float64, active int) {
 		if tray != nil {
 			tray.SetTitle("↓" + pad(trayRate(down)) + " ↑" + pad(trayRate(up)))
 		}
 		app.SetBadgeCount(active)
+		awake := active > 0 && eng.Settings().KeepAwake
+		switch {
+		case awake && release == nil:
+			release = mygo.Power.KeepAwake(msg.AwakeReason(), false)
+		case !awake && release != nil:
+			release()
+			release = nil
+		}
 	}
 
 	app.OnOpenURL(func(u string) { deliver(u) })
@@ -106,6 +117,8 @@ func main() {
 		}
 		app.SetMenu(menu(a, openWindow))
 		mygo.Network.OnChanged(func(mygo.NetworkStatus) { eng.Nudge() })
+		// After sleep the network may be another: look again.
+		mygo.Power.OnResume(eng.Reprobe)
 		tray, _ = mygo.NewTray(mygo.TrayOptions{
 			ID:              "speed",
 			Icon:            trayIcon(),
@@ -116,7 +129,12 @@ func main() {
 		})
 		openWindow()
 	})
-	app.OnWillQuit(func(*mygo.QuitEvent) { eng.Close() })
+	app.OnWillQuit(func(*mygo.QuitEvent) {
+		if release != nil {
+			release()
+		}
+		eng.Close()
+	})
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
