@@ -1,0 +1,117 @@
+package engine
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+)
+
+// TaskRecord is a task as saved across launches.
+type TaskRecord struct {
+	ID      string    `json:"id"` // hex info hash
+	Name    string    `json:"name"`
+	Magnet  string    `json:"magnet,omitempty"`
+	Dir     string    `json:"dir"`
+	Paused  bool      `json:"paused,omitempty"`
+	AddedAt time.Time `json:"addedAt"`
+	DoneAt  time.Time `json:"doneAt,omitzero"`
+	// Skip lists the indexes of files not to download.
+	Skip []int `json:"skip,omitempty"`
+	// Uploaded and Downloaded carry the byte counts of earlier sessions.
+	Uploaded   int64 `json:"uploaded,omitempty"`
+	Downloaded int64 `json:"downloaded,omitempty"`
+}
+
+// State is what the engine saves.
+type State struct {
+	Settings Settings     `json:"settings"`
+	Tasks    []TaskRecord `json:"tasks"`
+}
+
+// Store keeps State in a JSON file. It is safe for concurrent use.
+type Store struct {
+	mu    sync.Mutex
+	path  string
+	state State
+	timer *time.Timer
+}
+
+// OpenStore reads dir/state.json, or starts with defaults.
+func OpenStore(dir string, defaults Settings) (*Store, error) {
+	if err := os.MkdirAll(filepath.Join(dir, "torrents"), 0o755); err != nil {
+		return nil, err
+	}
+	s := &Store{path: filepath.Join(dir, "state.json"), state: State{Settings: defaults}}
+	if b, err := os.ReadFile(s.path); err == nil {
+		if err := json.Unmarshal(b, &s.state); err != nil {
+			// Keep the broken file for the user and start afresh.
+			os.Rename(s.path, s.path+".broken")
+			s.state = State{Settings: defaults}
+		}
+	}
+	if s.state.Settings.DownloadDir == "" {
+		s.state.Settings.DownloadDir = defaults.DownloadDir
+	}
+	if s.state.Settings.Mode == "" {
+		s.state.Settings.Mode = defaults.Mode
+	}
+	return s, nil
+}
+
+// Dir is where the store keeps its files.
+func (s *Store) Dir() string { return filepath.Dir(s.path) }
+
+// TorrentPath is where the metainfo of a task is kept.
+func (s *Store) TorrentPath(id string) string {
+	return filepath.Join(s.Dir(), "torrents", id+".torrent")
+}
+
+// Get returns a copy of the state.
+func (s *Store) Get() State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.state
+	st.Tasks = slices.Clone(st.Tasks)
+	return st
+}
+
+// Update changes the state and saves it soon.
+func (s *Store) Update(fn func(*State)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fn(&s.state)
+	if s.timer == nil {
+		s.timer = time.AfterFunc(500*time.Millisecond, func() { s.Flush() })
+	}
+}
+
+// Task changes the task with id, if there is one.
+func (s *Store) Task(id string, fn func(*TaskRecord)) {
+	s.Update(func(st *State) {
+		if i := slices.IndexFunc(st.Tasks, func(t TaskRecord) bool { return t.ID == id }); i >= 0 {
+			fn(&st.Tasks[i])
+		}
+	})
+}
+
+// Flush writes the state now.
+func (s *Store) Flush() error {
+	s.mu.Lock()
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	b, err := json.MarshalIndent(s.state, "", "  ")
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
+}
