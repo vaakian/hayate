@@ -7,6 +7,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/vaakian/hayate/internal/httpdl"
 )
 
 // TaskRecord is a task as saved across launches.
@@ -23,7 +25,22 @@ type TaskRecord struct {
 	// Uploaded and Downloaded carry the byte counts of earlier sessions.
 	Uploaded   int64 `json:"uploaded,omitempty"`
 	Downloaded int64 `json:"downloaded,omitempty"`
+
+	// Kind is "http" for a download from a web server; empty for a torrent.
+	Kind string `json:"kind,omitempty"`
+	// URL is where an HTTP download comes from.
+	URL  string          `json:"url,omitempty"`
+	HTTP *httpdl.Options `json:"http,omitempty"`
+	// File is the finished file of an HTTP download.
+	File string `json:"file,omitempty"`
+	// Torrent behaviour of this task, overriding the settings.
+	Sequential bool     `json:"sequential,omitempty"`
+	LimitKBps  int      `json:"limitKBps,omitempty"`
+	SeedRatio  *float64 `json:"seedRatio,omitempty"`
 }
+
+// KindHTTP marks a download from a web server.
+const KindHTTP = "http"
 
 // State is what the engine saves.
 type State struct {

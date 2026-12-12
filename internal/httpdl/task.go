@@ -328,24 +328,32 @@ func (t *task) run(ctx context.Context) {
 	t.mu.Lock()
 	t.paths = paths
 	t.meta = meta
-	if t.name == "" {
-		t.name = t.d.uniqueName(t.dir, meta.Name)
-	}
+	name := t.name
 	t.mu.Unlock()
 
 	// Resume what the sidecar says is on disk, if the file is the same.
 	var done []Range
 	if b, err := os.ReadFile(t.state()); err == nil {
 		var sc sidecar
-		if json.Unmarshal(b, &sc) == nil && sc.Meta.Same(meta) && sc.Name == t.name {
-			if _, err := os.Stat(t.part()); err == nil {
-				done = sc.Done
+		if json.Unmarshal(b, &sc) == nil && sc.Meta.Same(meta) && (name == "" || sc.Name == name) && sc.Name != "" {
+			if _, err := os.Stat(filepath.Join(t.dir, sc.Name+".hayate")); err == nil {
+				done, name = sc.Done, sc.Name
 			}
 		}
 	}
+	if name == "" {
+		name = t.d.uniqueName(t.dir, meta.Name)
+	}
+	t.mu.Lock()
+	t.name = name
+	t.mu.Unlock()
 
 	if meta.Size > 0 {
-		if free, ok := freeBytes(t.dir); ok && free-meta.Size < 512<<20 {
+		have := int64(0)
+		if fi, err := os.Stat(t.part()); err == nil {
+			have = fi.Size()
+		}
+		if free, ok := freeBytes(t.dir); ok && free-(meta.Size-have) < 256<<20 {
 			t.setStatus(StatusFailed, fmt.Errorf("not enough room: %d MB free", free>>20))
 			return
 		}
@@ -867,7 +875,7 @@ func (t *task) finish(f *os.File) {
 		t.setStatus(StatusFailed, err)
 		return
 	}
-	if t.d.Quarantine {
+	if t.d.quarantine.Load() {
 		quarantine(final)
 	}
 	os.Remove(t.state())

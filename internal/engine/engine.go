@@ -24,6 +24,9 @@ import (
 	"github.com/anacrolix/torrent/storage"
 	"golang.org/x/sys/unix"
 
+	"golang.org/x/time/rate"
+
+	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/netenv"
 	"github.com/vaakian/hayate/internal/probe"
 )
@@ -39,6 +42,8 @@ const (
 	StatusDone        Status = "done"
 	StatusPaused      Status = "paused"
 	StatusError       Status = "error"
+	StatusConnecting  Status = "connecting" // a web download finding its server
+	StatusVerifying   Status = "verifying"  // checking a finished file's checksum
 )
 
 // TaskStats is a task as the UI shows it.
@@ -58,6 +63,13 @@ type TaskStats struct {
 	ETA      time.Duration
 	AddedAt  time.Time
 	Err      string
+
+	// Kind is KindHTTP for a web download, whose Peers are connections.
+	Kind      string
+	URL       string
+	Resumable bool
+	Verified  bool
+	File      string
 }
 
 // Progress is the share done, 0 to 1.
@@ -127,6 +139,7 @@ type task struct {
 	sessionDown, sessionUp int64
 	err                    string
 	trackers               map[string]TrackerInfo
+	limit                  *rate.Limiter // the task's own
 }
 
 func (k *task) totalUp() int64   { return k.rec.Uploaded + k.sessionUp }
@@ -162,6 +175,9 @@ type Engine struct {
 	done      []string // tasks that finished since the last Finished call
 	history   []RouteEvent
 
+	hd                 *httpdl.Downloader
+	downLimit, upLimit *rate.Limiter // shared by everything, changed in place
+
 	// fixed, when set, is used instead of detecting and probing (tests).
 	fixed *probe.Decision
 	// tweak changes each client's configuration (tests).
@@ -187,7 +203,13 @@ func New(store *Store, logw io.Writer) *Engine {
 		storages: map[string]storage.ClientImpl{},
 		trackers: builtinTrackers,
 	}
+	st := store.Get().Settings
+	e.downLimit, e.upLimit = limiter(st.MaxDownKBps), limiter(st.MaxUpKBps)
+	e.newDownloader()
 	for _, r := range store.Get().Tasks {
+		if r.Kind == KindHTTP {
+			continue
+		}
 		e.tasks[r.ID] = &task{rec: r, seen: map[string]time.Time{}, trackers: map[string]TrackerInfo{}}
 		e.order = append(e.order, r.ID)
 	}
@@ -354,6 +376,7 @@ func (e *Engine) rebuild(d probe.Decision) error {
 		cfg.ListenPort = port
 		cfg.DefaultStorage = e.storageFor(st.DownloadDir)
 		cfg.Callbacks.StatusUpdated = append(cfg.Callbacks.StatusUpdated, e.onStatus)
+		cfg.DownloadRateLimiter, cfg.UploadRateLimiter = e.downLimit, e.upLimit
 		if e.tweak != nil {
 			e.tweak(cfg)
 		}
@@ -485,6 +508,7 @@ func (e *Engine) attach(k *task) {
 		return
 	}
 	k.t, k.err = t, ""
+	e.applyTaskLimits(k)
 	k.tuner = Tuner{}
 	lim := LimitsFor(e.decision)
 	k.tuner.Cap = lim.Conns
@@ -675,6 +699,11 @@ func (e *Engine) add(id, name, magnet, dir string) (string, error) {
 
 // SetPaused pauses or resumes a task.
 func (e *Engine) SetPaused(id string, paused bool) {
+	if httpdl.IsID(id) {
+		e.hd.SetPaused(id, paused)
+		e.store.Task(id, func(r *TaskRecord) { r.Paused = paused })
+		return
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	k := e.tasks[id]
@@ -702,6 +731,10 @@ func (e *Engine) SetPaused(id string, paused bool) {
 
 // Remove drops a task, and its files when deleteFiles.
 func (e *Engine) Remove(id string, deleteFiles bool) error {
+	if httpdl.IsID(id) {
+		e.removeHTTP(id, deleteFiles)
+		return nil
+	}
 	e.mu.Lock()
 	k := e.tasks[id]
 	if k == nil {
@@ -931,6 +964,7 @@ func (e *Engine) Sample() Snapshot {
 		snap.Tasks = append(snap.Tasks, ts)
 	}
 	e.sampledAt = now
+	e.sampleHTTP(&snap)
 	return snap
 }
 
@@ -950,6 +984,13 @@ func (e *Engine) status(k *task, ts TaskStats, st Settings) Status {
 		e.done = append(e.done, ts.Name)
 	}
 	seeding := st.Seed && !k.rec.Paused
+	if k.rec.SeedRatio != nil {
+		st.SeedRatio = *k.rec.SeedRatio
+		seeding = !k.rec.Paused && st.SeedRatio != 0
+		if st.SeedRatio < 0 {
+			st.SeedRatio = 0 // seed forever
+		}
+	}
 	if seeding && st.SeedRatio > 0 && ts.Size > 0 && float64(k.totalUp())/float64(ts.Size) >= st.SeedRatio {
 		seeding = false
 	}
@@ -986,6 +1027,9 @@ func (e *Engine) tune() {
 			t.DisallowDataDownload()
 			e.store.Task(k.rec.ID, func(r *TaskRecord) { r.Paused = true })
 			continue
+		}
+		if k.rec.Sequential {
+			sequential(t)
 		}
 		s := t.Stats()
 		cap := k.tuner.Step(TuneInput{Rate: k.down.Rate(), Conns: s.ActivePeers, Pending: s.PendingPeers}, lim)
@@ -1043,8 +1087,11 @@ func (e *Engine) Settings() Settings { return e.store.Get().Settings }
 func (e *Engine) SetSettings(s Settings) {
 	old := e.store.Get().Settings
 	e.store.Update(func(st *State) { st.Settings = s })
-	if old.Mode != s.Mode || old.ListenPort != s.ListenPort || old.MaxDownKBps != s.MaxDownKBps ||
-		old.MaxUpKBps != s.MaxUpKBps || old.Seed != s.Seed {
+	setLimit(e.downLimit, s.MaxDownKBps)
+	setLimit(e.upLimit, s.MaxUpKBps)
+	e.hd.SetMaxActive(s.Active())
+	e.hd.SetQuarantine(!s.NoQuarantine)
+	if old.Mode != s.Mode || old.ListenPort != s.ListenPort || old.Seed != s.Seed {
 		e.mu.Lock()
 		e.envFP = ""
 		e.decision = probe.Decision{}
@@ -1056,6 +1103,7 @@ func (e *Engine) SetSettings(s Settings) {
 // Close stops everything, saving what's needed to resume.
 func (e *Engine) Close() {
 	e.cancel()
+	e.hd.Close()
 	e.mu.Lock()
 	cl := e.cl
 	for _, k := range e.tasks {

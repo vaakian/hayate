@@ -55,6 +55,37 @@ type Settings struct {
 	Indexers []Indexer `json:"indexers,omitempty"`
 	// Archive searches the Internet Archive too.
 	Archive bool `json:"archive"`
+
+	// MaxActive is how many web downloads run at once.
+	MaxActive int `json:"maxActive,omitempty"`
+	// Connections is how many connections a web download opens.
+	Connections int `json:"connections,omitempty"`
+	// NoQuarantine leaves finished web downloads unmarked, so Gatekeeper
+	// doesn't check them when opened.
+	NoQuarantine bool `json:"noQuarantine,omitempty"`
+	// SortByType files web downloads into folders by kind (Videos,
+	// Documents…) under the download folder.
+	SortByType bool `json:"sortByType,omitempty"`
+	// WatchClipboard offers to download links copied elsewhere.
+	WatchClipboard bool `json:"watchClipboard,omitempty"`
+	// KeepAwake stops the Mac sleeping while something downloads.
+	KeepAwake bool `json:"keepAwake"`
+}
+
+// Active is how many web downloads run at once.
+func (s Settings) Active() int {
+	if s.MaxActive <= 0 {
+		return 3
+	}
+	return s.MaxActive
+}
+
+// Conns is how many connections a web download opens.
+func (s Settings) Conns() int {
+	if s.Connections <= 0 {
+		return 8
+	}
+	return min(s.Connections, 32)
 }
 
 // Indexer is a Torznab endpoint.
@@ -66,17 +97,27 @@ type Indexer struct {
 
 // DefaultSettings are a fresh install's.
 func DefaultSettings(downloads string) Settings {
-	return Settings{DownloadDir: downloads, Seed: true, SeedRatio: 2, ExtraTrackers: true, Mode: probe.Auto, Archive: true}
+	return Settings{DownloadDir: downloads, Seed: true, SeedRatio: 2, ExtraTrackers: true, Mode: probe.Auto, Archive: true, KeepAwake: true}
 }
 
 // limiter makes a rate limiter of kbps (0: unlimited). The burst must
 // hold a whole chunk, and more so a fast link isn't held back.
 func limiter(kbps int) *rate.Limiter {
+	l := rate.NewLimiter(rate.Inf, 0)
+	setLimit(l, kbps)
+	return l
+}
+
+// setLimit changes a limiter in place, so everything holding it follows.
+func setLimit(l *rate.Limiter, kbps int) {
 	if kbps <= 0 {
-		return rate.NewLimiter(rate.Inf, 0)
+		l.SetLimit(rate.Inf)
+		l.SetBurst(1 << 20)
+		return
 	}
 	b := kbps * 1024
-	return rate.NewLimiter(rate.Limit(b), max(b, 256<<10))
+	l.SetBurst(max(b, 256<<10))
+	l.SetLimit(rate.Limit(b))
 }
 
 // pathDialer adapts a path to anacrolix's dialer.

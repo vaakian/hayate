@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -69,16 +70,15 @@ type Downloader struct {
 	OnTorrent func(id, url string)
 	// OnDone is told when a download finishes.
 	OnDone func(id, file string)
-	// Quarantine marks finished files as downloaded from the internet.
-	Quarantine bool
 
-	stateDir  string
-	mu        sync.Mutex
-	maxActive int
-	tasks     []*task
-	hosts     *hostTable
-	meters    map[string]*meter
-	closed    bool
+	quarantine atomic.Bool
+	stateDir   string
+	mu         sync.Mutex
+	maxActive  int
+	tasks      []*task
+	hosts      *hostTable
+	meters     map[string]*meter
+	closed     bool
 }
 
 // New makes a downloader keeping its progress files in stateDir.
@@ -91,6 +91,10 @@ func New(stateDir string) *Downloader {
 		meters:    map[string]*meter{},
 	}
 }
+
+// SetQuarantine sets whether finished files are marked as downloaded from
+// the internet, so Gatekeeper checks them when opened.
+func (d *Downloader) SetQuarantine(on bool) { d.quarantine.Store(on) }
 
 // NewID makes an ID for an HTTP download.
 func NewID() string {
@@ -312,6 +316,17 @@ func (d *Downloader) uniqueName(dir, name string) string {
 	}
 	ext := filepath.Ext(name)
 	base := strings.TrimSuffix(name, ext)
+	// The names of other downloads into dir not yet on disk as such.
+	var others []string
+	d.mu.Lock()
+	for _, t := range d.tasks {
+		t.mu.Lock()
+		if t.dir == dir && t.name != "" && !t.finished {
+			others = append(others, t.name)
+		}
+		t.mu.Unlock()
+	}
+	d.mu.Unlock()
 	taken := func(n string) bool {
 		if _, err := os.Stat(filepath.Join(dir, n)); err == nil {
 			return true
@@ -319,10 +334,8 @@ func (d *Downloader) uniqueName(dir, name string) string {
 		if _, err := os.Stat(filepath.Join(dir, n+".hayate")); err == nil {
 			return true
 		}
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		for _, t := range d.tasks {
-			if t.dir == dir && t.name == n && !t.finished {
+		for _, o := range others {
+			if o == n {
 				return true
 			}
 		}

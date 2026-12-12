@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"golang.org/x/time/rate"
+
 	"testing"
 
 	"github.com/vaakian/hayate/internal/netenv"
@@ -38,10 +40,20 @@ func TestBuildConfigThroughProxy(t *testing.T) {
 }
 
 func TestLimiter(t *testing.T) {
-	if l := limiter(0); l.Limit() != limiter(-1).Limit() || l.Burst() != 0 {
+	if l := limiter(0); l.Limit() != rate.Inf || limiter(-1).Limit() != rate.Inf {
 		t.Fatal("unlimited")
 	}
-	if l := limiter(100); l.Limit() != 100*1024 || l.Burst() != 256<<10 {
+	l := limiter(100)
+	if l.Limit() != 100*1024 || l.Burst() != 256<<10 {
+		t.Fatalf("limit %v burst %d", l.Limit(), l.Burst())
+	}
+	// Changed in place, as the settings do while it's in use.
+	setLimit(l, 0)
+	if l.Limit() != rate.Inf {
+		t.Fatal("not lifted")
+	}
+	setLimit(l, 4096)
+	if l.Limit() != 4096*1024 || l.Burst() != 4096*1024 {
 		t.Fatalf("limit %v burst %d", l.Limit(), l.Burst())
 	}
 }
