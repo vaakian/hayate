@@ -51,11 +51,22 @@ type Settings struct {
 	// ExtraTrackers adds the public tracker list to public torrents.
 	ExtraTrackers bool       `json:"extraTrackers"`
 	Mode          probe.Mode `json:"mode"`
+	// Indexers are the user's Torznab sources (Jackett, Prowlarr).
+	Indexers []Indexer `json:"indexers,omitempty"`
+	// Archive searches the Internet Archive too.
+	Archive bool `json:"archive"`
+}
+
+// Indexer is a Torznab endpoint.
+type Indexer struct {
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	APIKey string `json:"apiKey,omitempty"`
 }
 
 // DefaultSettings are a fresh install's.
 func DefaultSettings(downloads string) Settings {
-	return Settings{DownloadDir: downloads, Seed: true, SeedRatio: 2, ExtraTrackers: true, Mode: probe.Auto}
+	return Settings{DownloadDir: downloads, Seed: true, SeedRatio: 2, ExtraTrackers: true, Mode: probe.Auto, Archive: true}
 }
 
 // limiter makes a rate limiter of kbps (0: unlimited). The burst must

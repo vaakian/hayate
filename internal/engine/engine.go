@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -76,6 +77,17 @@ type Snapshot struct {
 	Probing  bool
 	Ready    bool
 	Err      string
+	// History lists the routes taken, newest first.
+	History []RouteEvent
+}
+
+// RouteEvent is a route the engine moved to, and why.
+type RouteEvent struct {
+	At      time.Time
+	Network string // the environment, in a line
+	Route   string // peer and tracker paths
+	Why     string
+	Rebuilt bool // the client was restarted on it
 }
 
 // PeerInfo is a connected peer.
@@ -148,6 +160,7 @@ type Engine struct {
 	lastErr   string
 	sampledAt time.Time
 	done      []string // tasks that finished since the last Finished call
+	history   []RouteEvent
 
 	// fixed, when set, is used instead of detecting and probing (tests).
 	fixed *probe.Decision
@@ -285,6 +298,8 @@ func (e *Engine) check() {
 	e.envFP = env.Fingerprint()
 	rebuild := e.cl == nil || d.Key() != e.decision.Key()
 	e.decision = d
+	ev := RouteEvent{At: d.At, Network: env.Summary(), Route: "peers " + d.Peer.String() + ", trackers " + d.Tracker.String(), Why: d.Why, Rebuilt: rebuild}
+	e.history = append([]RouteEvent{ev}, e.history[:min(len(e.history), 49)]...)
 	e.mu.Unlock()
 	if rebuild {
 		if err := e.rebuild(d); err != nil {
@@ -570,6 +585,67 @@ func (e *Engine) AddTorrentFile(path, dir string) (string, error) {
 	return e.add(id, info.BestName(), "", dir)
 }
 
+// HTTPClient makes a client on the route trackers take, falling back to
+// the system route where the direct path fails: search sources and
+// torrent files may be blocked directly but reachable through a VPN.
+func (e *Engine) HTTPClient(timeout time.Duration) *http.Client {
+	e.mu.Lock()
+	d := e.decision
+	e.mu.Unlock()
+	dial := d.Tracker.DialContext
+	if d.Tracker.Kind == netenv.PathBound {
+		dial = fallbackDial(d.Tracker, netenv.Path{Kind: netenv.PathDefault})
+	}
+	tr := &http.Transport{DialContext: dial, ForceAttemptHTTP2: true, TLSHandshakeTimeout: 10 * time.Second}
+	return &http.Client{Transport: tr, Timeout: timeout}
+}
+
+// AddTorrentURL downloads a .torrent file (or follows a redirect to a
+// magnet link) and adds it.
+func (e *Engine) AddTorrentURL(ctx context.Context, link, dir string) (string, error) {
+	hc := e.HTTPClient(30 * time.Second)
+	magnet := ""
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme == "magnet" {
+			magnet = req.URL.String()
+			return http.ErrUseLastResponse
+		}
+		if len(via) >= 10 {
+			return errors.New("too many redirects")
+		}
+		return nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := hc.Do(req)
+	if magnet != "" {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		return e.AddMagnet(magnet, dir)
+	}
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	f, err := os.CreateTemp("", "hayate-*.torrent")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(f.Name())
+	_, err = io.Copy(f, io.LimitReader(resp.Body, 64<<20))
+	f.Close()
+	if err != nil {
+		return "", err
+	}
+	return e.AddTorrentFile(f.Name(), dir)
+}
+
 // ErrExists is returned for a torrent the engine has already.
 var ErrExists = errors.New("already added")
 
@@ -809,7 +885,7 @@ func (e *Engine) Sample() Snapshot {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	st := e.store.Get().Settings
-	snap := Snapshot{Decision: e.decision, Probing: e.probing, Ready: e.cl != nil, Err: e.lastErr}
+	snap := Snapshot{Decision: e.decision, Probing: e.probing, Ready: e.cl != nil, Err: e.lastErr, History: slices.Clone(e.history)}
 	if e.cl != nil {
 		snap.Port = udpPort(e.cl)
 	}

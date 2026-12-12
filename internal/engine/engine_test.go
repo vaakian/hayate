@@ -5,9 +5,12 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -173,5 +176,28 @@ func TestStoreRoundTrip(t *testing.T) {
 	st := s2.Get()
 	if len(st.Tasks) != 1 || st.Tasks[0].Skip[0] != 2 || st.Settings.DownloadDir != "/tmp/dl" {
 		t.Fatalf("state %+v", st)
+	}
+}
+
+func TestAddTorrentURL(t *testing.T) {
+	_, _, mi := seed(t)
+	var buf bytes.Buffer
+	mi.Write(&buf)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/redirect" {
+			http.Redirect(w, r, "magnet:?xt=urn:btih:"+strings.Repeat("ab", 20), http.StatusFound)
+			return
+		}
+		w.Write(buf.Bytes())
+	}))
+	defer srv.Close()
+	e, _ := newTestEngine(t)
+	id, err := e.AddTorrentURL(t.Context(), srv.URL+"/x.torrent", "")
+	if err != nil || id != mi.HashInfoBytes().HexString() {
+		t.Fatalf("id %s err %v", id, err)
+	}
+	id, err = e.AddTorrentURL(t.Context(), srv.URL+"/redirect", "")
+	if err != nil || id != strings.Repeat("ab", 20) {
+		t.Fatalf("magnet redirect: id %s err %v", id, err)
 	}
 }
