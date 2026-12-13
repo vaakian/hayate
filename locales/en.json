@@ -422,5 +422,17 @@
   "taskOptionsMenu": "Options…",
   "watchClipboard": "Offer to download links I copy",
   "yes": "yes",
-  "zeroUnlimited": "0 means no limit. Limits shared by all downloads apply at once."
+  "zeroUnlimited": "0 means no limit. Limits shared by all downloads apply at once.",
+  "prefsAgents": "CLI & AI",
+  "cliTitle": "Command line",
+  "cliHint": "Drive Hayate from Terminal: “hayate get LINK” downloads and prints the file’s path, “hayate ls” lists downloads, “hayate help” shows the rest. Commands start Hayate in the menu bar when it isn’t running.",
+  "installCli": "Install the hayate Command",
+  "cliInstalled": "Linked {path}",
+  "cliNotOnPath": "Linked {path}. Add {dir} to your PATH to run it by name.",
+  "agentsTitle": "AI agents",
+  "agentsHint": "Agents that speak the Model Context Protocol (Claude Code, Claude Desktop, Cursor and others) can add, follow and manage downloads, search and read the network. Add Hayate to one with the command or the configuration below.",
+  "copyClaudeCommand": "Copy Claude Code Command",
+  "copyMcpConfig": "Copy MCP Configuration",
+  "agentsMayDelete": "Let agents delete downloaded files",
+  "agentsMayDeleteHint": "Off: agents can remove downloads from the list, but their files stay on disk."
 }

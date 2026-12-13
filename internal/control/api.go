@@ -48,7 +48,7 @@ type Detail struct {
 	Task
 	Options  Options   `json:"options"`
 	Files    []File    `json:"files,omitempty"`
-	Peers    []Peer    `json:"peers,omitempty"`
+	TopPeers []Peer    `json:"top_peers,omitempty"` // the fastest
 	Trackers []Tracker `json:"trackers,omitempty"`
 	Routes   []Route   `json:"routes,omitempty"` // web: the ways out in use
 	Verified bool      `json:"verified,omitempty"`

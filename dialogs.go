@@ -1,13 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vaakian/hayate/internal/cli"
 	"github.com/vaakian/hayate/internal/engine"
 	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/probe"
@@ -253,6 +257,7 @@ func (a *app) settingsDialog() {
 		extra := ui.NewSignal(st.ExtraTrackers)
 		archive := ui.NewSignal(st.Archive)
 		ix := ui.NewSignal(formatIndexers(st.Indexers))
+		agentsDelete := ui.NewSignal(st.AgentsMayDelete)
 		tab := ui.NewSignal(0)
 		tabPanel := func(fn func()) func() {
 			return func() { ui.Column().Style(s.Gap(10), s.PaddingTop(6)).Children(fn) }
@@ -260,7 +265,7 @@ func (a *app) settingsDialog() {
 
 		ui.Column().Style(dialogSt).Children(func() {
 			ui.Text(msg.Settings()).Style(title)
-			ui.Tabs(tab, msg.PrefsGeneral(), msg.PrefsWeb(), msg.PrefsTorrents(), msg.PrefsNetwork(), msg.PrefsSearch())
+			ui.Tabs(tab, msg.PrefsGeneral(), msg.PrefsWeb(), msg.PrefsTorrents(), msg.PrefsNetwork(), msg.PrefsSearch(), msg.PrefsAgents())
 			ui.TabPanels(tab, tabPanel(func() {
 				ui.Text(msg.DownloadFolder()).Style(fieldKey, s.Width(s.Auto))
 				ui.Row().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -325,6 +330,20 @@ func (a *app) settingsDialog() {
 				ui.TextArea(ix).Placeholder("Jackett | http://127.0.0.1:9117/api/v2.0/indexers/all/results/torznab/api | APIKEY").
 					Lines(3, 6).Label(msg.Indexers())
 				ui.Text(msg.IndexersHint()).Style(small, s.Wrap(true))
+			}), tabPanel(func() {
+				ui.Text(msg.CliTitle()).Style(fieldKey, s.Width(s.Auto))
+				ui.Text(msg.CliHint()).Style(small, s.Wrap(true))
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					ui.Button(msg.InstallCli()).OnClick(a.installCLI)
+				})
+				ui.Text(msg.AgentsTitle()).Style(fieldKey, s.Width(s.Auto), s.PaddingTop(8))
+				ui.Text(msg.AgentsHint()).Style(small, s.Wrap(true))
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					ui.Button(msg.CopyClaudeCommand()).OnClick(func() { a.copy(claudeCommand(exePath())) })
+					ui.Button(msg.CopyMcpConfig()).OnClick(func() { a.copy(mcpConfig(exePath())) })
+				})
+				ui.Switch(agentsDelete, msg.AgentsMayDelete())
+				ui.Text(msg.AgentsMayDeleteHint()).Style(small, s.Wrap(true))
 			}))
 			ui.Row().Style(buttons).Children(func() {
 				ui.Spacer()
@@ -347,6 +366,7 @@ func (a *app) settingsDialog() {
 					n.ExtraTrackers = extra.Peek()
 					n.Archive = archive.Peek()
 					n.Indexers = parseIndexers(ix.Peek())
+					n.AgentsMayDelete = agentsDelete.Peek()
 					a.eng.SetSettings(n)
 					a.prefs.Set(false)
 					a.toast(msg.Saved())
@@ -355,6 +375,65 @@ func (a *app) settingsDialog() {
 			})
 		})
 	})
+}
+
+// copy puts text on the clipboard.
+func (a *app) copy(text string) {
+	if a.c != nil {
+		a.c.Clipboard().SetText(text)
+		a.toast(msg.Copied())
+	}
+}
+
+// installCLI links the hayate command into the user's PATH.
+func (a *app) installCLI() {
+	c := a.c
+	go func() {
+		in, err := cli.Install("", cli.ShellPATH())
+		c.Post(func() {
+			switch {
+			case err != nil:
+				a.toastErr(err.Error())
+			case in.OnPath:
+				a.toast(msg.CliInstalled(in.Link))
+			default:
+				a.toast(msg.CliNotOnPath(in.Link, filepath.Dir(in.Link)))
+			}
+		})
+	}()
+}
+
+// exePath is this binary, which is the hayate command too.
+func exePath() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "/Applications/Hayate.app/Contents/MacOS/Hayate"
+	}
+	if p, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = p
+	}
+	return exe
+}
+
+// claudeCommand adds Hayate to Claude Code.
+func claudeCommand(exe string) string {
+	return "claude mcp add --scope user hayate -- " + shellQuote(exe) + " mcp"
+}
+
+// mcpConfig is Hayate in the mcpServers form most clients read.
+func mcpConfig(exe string) string {
+	b, _ := json.MarshalIndent(map[string]any{
+		"mcpServers": map[string]any{"hayate": map[string]any{"command": exe, "args": []string{"mcp"}}},
+	}, "", "  ")
+	return string(b)
+}
+
+// shellQuote quotes s for a POSIX shell when it needs it.
+func shellQuote(s string) string {
+	if s != "" && !strings.ContainsAny(s, " '\"\\$`!*?[]{}()<>|&;#~") {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // bookmarklet sends the page open in a browser to Hayate: a link from it

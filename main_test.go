@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -432,5 +433,36 @@ func TestFormat(t *testing.T) {
 	}
 	if size(6e9) != "6.00 GB" {
 		t.Error(size(6e9))
+	}
+}
+
+func TestAgentSettings(t *testing.T) {
+	a, f, tt := setup(t)
+	a.prefs.Set(true)
+	tt.Frame()
+	for _, label := range []string{"CLI & AI", "Let agents delete downloaded files", "Save"} {
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	if !f.Settings().AgentsMayDelete {
+		t.Fatal("the switch wasn't saved")
+	}
+	if got := claudeCommand("/Applications/My Apps/Hayate.app/Contents/MacOS/Hayate"); got !=
+		"claude mcp add --scope user hayate -- '/Applications/My Apps/Hayate.app/Contents/MacOS/Hayate' mcp" {
+		t.Errorf("command %s", got)
+	}
+	var cfg struct {
+		MCPServers map[string]struct {
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal([]byte(mcpConfig("/x/Hayate")), &cfg); err != nil || cfg.MCPServers["hayate"].Command != "/x/Hayate" || cfg.MCPServers["hayate"].Args[0] != "mcp" {
+		t.Errorf("config %+v %v", cfg, err)
+	}
+	if shellQuote("it's") != `'it'\''s'` || shellQuote("/plain/path") != "/plain/path" {
+		t.Error("shellQuote")
 	}
 }

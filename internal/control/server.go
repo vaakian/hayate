@@ -257,7 +257,7 @@ func (s *Server) describe(ts engine.TaskStats) Detail {
 	peers := s.eng.Peers(ts.ID)
 	slices.SortFunc(peers, func(a, b engine.PeerInfo) int { return cmp.Compare(b.Down, a.Down) })
 	for _, p := range peers[:min(len(peers), 50)] {
-		d.Peers = append(d.Peers, Peer{Addr: p.Addr, Client: p.Client, Network: p.Network, Source: p.Source, DownRate: p.Down, UpRate: p.Up, Progress: p.Progress})
+		d.TopPeers = append(d.TopPeers, Peer{Addr: p.Addr, Client: p.Client, Network: p.Network, Source: p.Source, DownRate: p.Down, UpRate: p.Up, Progress: p.Progress})
 	}
 	for _, t := range s.eng.Trackers(ts.ID) {
 		d.Trackers = append(d.Trackers, Tracker{URL: t.URL, OK: t.OK, Error: t.Err, At: t.At})

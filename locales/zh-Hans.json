@@ -212,5 +212,17 @@
   "taskOptionsMenu": "选项…",
   "watchClipboard": "复制链接时提示下载",
   "yes": "是",
-  "zeroUnlimited": "0 表示不限。所有下载共享限速，并立即生效。"
+  "zeroUnlimited": "0 表示不限。所有下载共享限速，并立即生效。",
+  "prefsAgents": "命令行与 AI",
+  "cliTitle": "命令行",
+  "cliHint": "在终端里使用 Hayate：“hayate get 链接”下载并输出文件路径，“hayate ls”列出下载，“hayate help”查看全部命令。Hayate 未运行时，命令会让它在菜单栏启动。",
+  "installCli": "安装 hayate 命令",
+  "cliInstalled": "已链接 {path}",
+  "cliNotOnPath": "已链接 {path}。把 {dir} 加入 PATH 后即可直接输入 hayate。",
+  "agentsTitle": "AI 智能体",
+  "agentsHint": "支持 Model Context Protocol 的智能体（Claude Code、Claude Desktop、Cursor 等）可以添加、跟踪和管理下载，搜索种子，查看网络。用下面的命令或配置把 Hayate 加给它。",
+  "copyClaudeCommand": "拷贝 Claude Code 命令",
+  "copyMcpConfig": "拷贝 MCP 配置",
+  "agentsMayDelete": "允许智能体删除已下载的文件",
+  "agentsMayDeleteHint": "关闭时，智能体可以把下载从列表中移除，但文件会留在磁盘上。"
 }

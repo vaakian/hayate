@@ -21,6 +21,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vaakian/hayate/internal/cli"
 	"github.com/vaakian/hayate/internal/control"
 	"github.com/vaakian/hayate/internal/engine"
 	msg "github.com/vaakian/hayate/locales"
@@ -29,6 +30,15 @@ import (
 func main() {
 	app := mygo.App
 	app.SetName("Hayate")
+
+	// hayate add …, hayate mcp: the command line, not the app.
+	version := app.Version()
+	if version == "" {
+		version = "dev"
+	}
+	if code, ok := cli.Dispatch(os.Args[1:], cli.DefaultEnv(version, true)); ok {
+		os.Exit(code)
+	}
 
 	dataDir, err := app.Path(mygo.PathUserData)
 	if err != nil {
@@ -141,7 +151,7 @@ func main() {
 			mygo.Dialog.Error("Hayate", err.Error())
 		}
 		// The command line and agents talk to the engine through here.
-		ctl, err = control.Serve(control.DefaultSocket(), eng, app.Version())
+		ctl, err = control.Serve(control.DefaultSocket(), eng, version)
 		if err != nil {
 			fmt.Fprintf(logf, "%s control: %v\n", time.Now().Format(time.RFC3339), err)
 		}

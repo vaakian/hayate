@@ -2589,3 +2589,147 @@ func ZeroUnlimited() string {
 func (msgs Messages) ZeroUnlimited() string {
 	return Catalog.Format(msgs.locale, "zeroUnlimited", nil)
 }
+
+// PrefsAgents says "CLI & AI"
+// in the language the app shows.
+func PrefsAgents() string {
+	return i18n.Say(func(l string) string { return In(l).PrefsAgents() })
+}
+
+// PrefsAgents says "CLI & AI"
+// in the language of msgs.
+func (msgs Messages) PrefsAgents() string {
+	return Catalog.Format(msgs.locale, "prefsAgents", nil)
+}
+
+// CliTitle says "Command line"
+// in the language the app shows.
+func CliTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CliTitle() })
+}
+
+// CliTitle says "Command line"
+// in the language of msgs.
+func (msgs Messages) CliTitle() string {
+	return Catalog.Format(msgs.locale, "cliTitle", nil)
+}
+
+// CliHint says "Drive Hayate from Terminal: “hayate get LINK” downloads and prints the file’s path, “hayate ls” lists downl…"
+// in the language the app shows.
+func CliHint() string {
+	return i18n.Say(func(l string) string { return In(l).CliHint() })
+}
+
+// CliHint says "Drive Hayate from Terminal: “hayate get LINK” downloads and prints the file’s path, “hayate ls” lists downl…"
+// in the language of msgs.
+func (msgs Messages) CliHint() string {
+	return Catalog.Format(msgs.locale, "cliHint", nil)
+}
+
+// InstallCli says "Install the hayate Command"
+// in the language the app shows.
+func InstallCli() string {
+	return i18n.Say(func(l string) string { return In(l).InstallCli() })
+}
+
+// InstallCli says "Install the hayate Command"
+// in the language of msgs.
+func (msgs Messages) InstallCli() string {
+	return Catalog.Format(msgs.locale, "installCli", nil)
+}
+
+// CliInstalled says "Linked {path}"
+// in the language the app shows.
+func CliInstalled(path string) string {
+	return i18n.Say(func(l string) string { return In(l).CliInstalled(path) })
+}
+
+// CliInstalled says "Linked {path}"
+// in the language of msgs.
+func (msgs Messages) CliInstalled(path string) string {
+	return Catalog.Format(msgs.locale, "cliInstalled", map[string]any{"path": path})
+}
+
+// CliNotOnPath says "Linked {path}. Add {dir} to your PATH to run it by name."
+// in the language the app shows.
+func CliNotOnPath(path string, dir string) string {
+	return i18n.Say(func(l string) string { return In(l).CliNotOnPath(path, dir) })
+}
+
+// CliNotOnPath says "Linked {path}. Add {dir} to your PATH to run it by name."
+// in the language of msgs.
+func (msgs Messages) CliNotOnPath(path string, dir string) string {
+	return Catalog.Format(msgs.locale, "cliNotOnPath", map[string]any{"path": path, "dir": dir})
+}
+
+// AgentsTitle says "AI agents"
+// in the language the app shows.
+func AgentsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AgentsTitle() })
+}
+
+// AgentsTitle says "AI agents"
+// in the language of msgs.
+func (msgs Messages) AgentsTitle() string {
+	return Catalog.Format(msgs.locale, "agentsTitle", nil)
+}
+
+// AgentsHint says "Agents that speak the Model Context Protocol (Claude Code, Claude Desktop, Cursor and others) can add, follow and man…"
+// in the language the app shows.
+func AgentsHint() string {
+	return i18n.Say(func(l string) string { return In(l).AgentsHint() })
+}
+
+// AgentsHint says "Agents that speak the Model Context Protocol (Claude Code, Claude Desktop, Cursor and others) can add, follow and man…"
+// in the language of msgs.
+func (msgs Messages) AgentsHint() string {
+	return Catalog.Format(msgs.locale, "agentsHint", nil)
+}
+
+// CopyClaudeCommand says "Copy Claude Code Command"
+// in the language the app shows.
+func CopyClaudeCommand() string {
+	return i18n.Say(func(l string) string { return In(l).CopyClaudeCommand() })
+}
+
+// CopyClaudeCommand says "Copy Claude Code Command"
+// in the language of msgs.
+func (msgs Messages) CopyClaudeCommand() string {
+	return Catalog.Format(msgs.locale, "copyClaudeCommand", nil)
+}
+
+// CopyMcpConfig says "Copy MCP Configuration"
+// in the language the app shows.
+func CopyMcpConfig() string {
+	return i18n.Say(func(l string) string { return In(l).CopyMcpConfig() })
+}
+
+// CopyMcpConfig says "Copy MCP Configuration"
+// in the language of msgs.
+func (msgs Messages) CopyMcpConfig() string {
+	return Catalog.Format(msgs.locale, "copyMcpConfig", nil)
+}
+
+// AgentsMayDelete says "Let agents delete downloaded files"
+// in the language the app shows.
+func AgentsMayDelete() string {
+	return i18n.Say(func(l string) string { return In(l).AgentsMayDelete() })
+}
+
+// AgentsMayDelete says "Let agents delete downloaded files"
+// in the language of msgs.
+func (msgs Messages) AgentsMayDelete() string {
+	return Catalog.Format(msgs.locale, "agentsMayDelete", nil)
+}
+
+// AgentsMayDeleteHint says "Off: agents can remove downloads from the list, but their files stay on disk."
+// in the language the app shows.
+func AgentsMayDeleteHint() string {
+	return i18n.Say(func(l string) string { return In(l).AgentsMayDeleteHint() })
+}
+
+// AgentsMayDeleteHint says "Off: agents can remove downloads from the list, but their files stay on disk."
+// in the language of msgs.
+func (msgs Messages) AgentsMayDeleteHint() string {
+	return Catalog.Format(msgs.locale, "agentsMayDeleteHint", nil)
+}
