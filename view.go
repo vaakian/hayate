@@ -17,20 +17,21 @@ import (
 var (
 	fill      = s.Of(s.Width(s.Fill), s.Height(s.Fill))
 	page      = s.Of(s.Grow(1), s.Height(s.Fill), s.Width(0))
-	toolbarSt = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Padding(8, 12), s.NoShrink(true))
+	toolbarSt = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4), s.Padding(0, 12, 0, 18), s.NoShrink(true))
+	pageTitle = s.Of(s.FontSize(15), s.FontWeight(s.Semibold), s.NoWrap(true), s.NoShrink(true), s.PaddingRight(12))
 	muted     = s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	small     = s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
-	title     = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
+	title     = s.Of(s.FontSize(17), s.FontWeight(s.Semibold))
 	heading   = s.Of(s.FontSize(13), s.FontWeight(s.Semibold))
 	nums      = s.FontFeatures("tnum")
-	iconBtn   = s.Of(s.Width(30), s.Height(28), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-		s.Hover(s.Background(s.Palette.SurfaceHover)), s.Pressed(s.Background(s.Palette.SurfacePressed)),
-		s.Disabled(s.Opacity(0.35)))
-	rowSt    = s.Of(s.Width(s.Fill), s.Gap(4), s.Padding(8, 14))
+	iconBtn   = s.Of(s.Width(30), s.Height(28), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+		s.TextColor(s.Palette.Text), s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Pressed(s.Background(s.Palette.SurfacePressed)), s.Disabled(s.Opacity(0.3)))
+	rowSt    = s.Of(s.Width(s.Fill), s.Gap(5), s.Padding(10, 18))
 	lineSt   = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))
 	nameSt   = s.Of(s.Grow(1), s.Width(0), s.NoWrap(true), s.Ellipsis("…"), s.FontSize(13), s.FontWeight(s.Medium))
-	barSt    = s.Of(s.Height(4), s.Radius(2))
-	statusSt = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Padding(4, 12), s.NoShrink(true),
+	barSt    = s.Of(s.Height(3), s.Radius(1.5))
+	statusSt = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Height(26), s.Padding(0, 18), s.NoShrink(true),
 		s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	card = s.Of(s.Width(s.Fill), s.Gap(8), s.Padding(14), s.Radius(10), s.Background(s.Palette.Surface))
 )
@@ -38,6 +39,8 @@ var (
 // view is the main window.
 func (a *app) view() {
 	a.c = ui.Current()
+	a.bar = a.c.TitleBar()
+	a.active = a.c.WindowActive()
 	a.startSampler()
 	a.startClipboardWatch()
 	ui.Watch(func() detailWant { return detailWant{a.selected.Get(), a.tab.Get()} }, func(w, _ detailWant) {
@@ -109,6 +112,16 @@ func (a *app) sidebar() {
 			ui.Badge(func() string { return fmt.Sprint(n(cnt.Get())) })
 		})
 	}
+	// The sidebar runs to the top of the window, under its controls, and
+	// drags it there.
+	ui.Column().DragWindow().Style(s.Width(220), s.Height(s.Fill), s.NoShrink(true),
+		s.Background(s.Palette.Surface), s.BorderWidth(0, 1, 0, 0), s.BorderColor(s.Palette.Border),
+		s.Dynamic(func() s.Attr { return s.PaddingTop(a.bar.Get().Bottom + 8) })).Children(func() {
+		a.sidebarList(badge)
+	})
+}
+
+func (a *app) sidebarList(badge func(func(counts) int)) {
 	ui.Sidebar(a.page, func() {
 		ui.SidebarSection(msg.SideTasks(), nil, func() {
 			ui.SidebarItem(pageAll, icAll, msg.PageAll()).Children(func() { badge(func(c counts) int { return c.all }) })
@@ -121,27 +134,66 @@ func (a *app) sidebar() {
 			ui.SidebarItem(pageSearch, icSearch, msg.PageSearch())
 			ui.SidebarItem(pageNetwork, icNetwork, msg.PageNetwork())
 		})
-	}).Label(msg.SideTasks()).Style(s.Width(210), s.Height(s.Fill), s.NoShrink(true))
+	}).Label(msg.SideTasks()).Style(s.Width(s.Fill), s.Grow(1), s.Height(0), s.Background(s.Transparent))
 }
 
 // button is a quiet icon button.
 func button(ic *ui.SVG, tip string, onClick func()) ui.Element {
 	return ui.ButtonBase().Label(tip).Tooltip(tip).Style(iconBtn).OnClick(onClick).Children(func() {
-		ui.Icon(ic).Style(s.Width(17), s.Height(17), s.TextColor(s.Palette.Text))
+		ui.Icon(ic).Style(s.Width(16), s.Height(16))
 	})
+}
+
+// minBar is the height of a page's title bar where the window has none
+// of its own, as in full screen.
+const minBar = 52
+
+// titleBar is the row at the top of a page. It is the window's title bar
+// too: it drags the window, and keeps clear of the window's controls.
+func (a *app) titleBar(name func() string, tools func()) {
+	ui.Row().DragWindow().Style(toolbarSt, s.Dynamic(func() s.Attr {
+		return s.Height(max(a.bar.Get().Height, minBar))
+	})).Children(func() {
+		ui.Text(name).Style(pageTitle, s.Dynamic(func() s.Attr {
+			if a.active.Get() {
+				return s.Attr{}
+			}
+			return s.TextColor(s.Palette.TextMuted)
+		}))
+		tools()
+	})
+	ui.Divider()
+}
+
+// pageName is the title of a sidebar page.
+func pageName(p string) string {
+	switch p {
+	case pageDownloading:
+		return msg.PageDownloading()
+	case pageSeeding:
+		return msg.PageSeeding()
+	case pageDone:
+		return msg.PageDone()
+	case pagePaused:
+		return msg.PagePaused()
+	case pageSearch:
+		return msg.PageSearch()
+	case pageNetwork:
+		return msg.PageNetwork()
+	}
+	return msg.PageAll()
 }
 
 func (a *app) tasksPage() {
 	none := func() bool { return a.selected.Get() == "" }
-	ui.Row().Style(toolbarSt).Children(func() {
+	a.titleBar(func() string { return pageName(a.page.Get()) }, func() {
+		ui.Spacer()
 		button(icPlus, msg.NewDownload(), a.openAdd)
 		button(icPause, msg.PauseResume(), func() { a.togglePause(a.selected.Peek()) }).Disabled(none)
 		button(icTrash, msg.Remove(), func() { a.removing.Set(true) }).Disabled(none)
-		ui.Spacer()
-		ui.SearchField(a.query).Placeholder(msg.Filter()).Style(s.Width(200))
+		ui.SearchField(a.query).Placeholder(msg.Filter()).Style(s.Width(200), s.MarginLeft(8), s.MarginRight(4))
 		button(icGear, msg.Settings(), func() { a.prefs.Set(true) })
 	})
-	ui.Divider()
 	ids := ui.NewMemoFunc(a.shown, func(x, y []string) bool { return strings.Join(x, ",") == strings.Join(y, ",") })
 	ui.Show(func() bool { return len(ids.Get()) == 0 }, func() {
 		a.emptyState()
@@ -155,8 +207,8 @@ func (a *app) tasksPage() {
 }
 
 func (a *app) emptyState() {
-	ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10)).Children(func() {
-		ui.Icon(icDown).Style(s.Width(40), s.Height(40), s.TextColor(s.Palette.TextMuted))
+	ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.PaddingBottom(minBar)).Children(func() {
+		ui.Icon(icDown).Style(s.Width(32), s.Height(32), s.MarginBottom(4), s.TextColor(s.Palette.TextMuted))
 		ui.Text(func() string {
 			if len(a.entries.Get()) == 0 {
 				return msg.EmptyTitle()
@@ -164,7 +216,7 @@ func (a *app) emptyState() {
 			return msg.EmptyFilter()
 		}).Style(heading)
 		ui.Text(msg.EmptyHint()).Style(muted)
-		ui.PrimaryButton(msg.NewDownload()).OnClick(a.openAdd)
+		ui.Button(msg.NewDownload()).Style(s.MarginTop(8)).OnClick(a.openAdd)
 	})
 }
 
@@ -209,7 +261,7 @@ func (a *app) taskRow(id string, r ui.ListRow) {
 				return -1
 			}
 			return t.Progress()
-		}).Style(barSt).Label(msg.Progress())
+		}).Style(barSt, s.Dynamic(func() s.Attr { return s.TextColor(barColor(st().Status)) })).Label(msg.Progress())
 		ui.Text(func() string { return rowLine(st()) }).Style(small, nums, s.NoWrap(true))
 	})
 	r.Element().ContextMenu(func(m *ui.Menu) {
@@ -328,6 +380,15 @@ func statusColor(st engine.Status) s.Color {
 		return s.Palette.Danger
 	}
 	return s.Palette.TextMuted
+}
+
+// barColor is the color a task's progress fills in: quieter than the
+// icon's for tasks that are not moving.
+func barColor(st engine.Status) s.Color {
+	if st == engine.StatusPaused || st == engine.StatusQueued {
+		return s.Palette.BorderStrong
+	}
+	return statusColor(st)
 }
 
 // statusBar shows the totals and the route.

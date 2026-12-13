@@ -14,14 +14,14 @@ import (
 // searchPage searches the sources the settings name.
 func (a *app) searchPage() {
 	var field ui.Element
-	ui.Row().Style(toolbarSt).Children(func() {
+	a.titleBar(msg.PageSearch, func() {
+		ui.Spacer()
 		ui.SearchField(a.searchQuery).Placeholder(msg.SearchPlaceholder()).OnSubmit(a.runSearch).
-			Ref(&field).Style(s.Grow(1))
-		ui.PrimaryButton(msg.Search()).OnClick(a.runSearch).
+			Ref(&field).Style(s.Grow(1), s.Width(0), s.MaxWidth(420), s.MarginRight(4))
+		ui.Button(msg.Search()).OnClick(a.runSearch).
 			Disabled(func() bool { return strings.TrimSpace(a.searchQuery.Get()) == "" || a.searching.Get() })
-		button(icGear, msg.SearchSources(), func() { a.prefs.Set(true) })
+		button(icGear, msg.SearchSources(), func() { a.prefs.Set(true) }).Style(s.MarginLeft(4))
 	})
-	ui.Divider()
 	ui.Show(a.searching.Get, func() {
 		ui.ProgressBar(-1.0).Style(s.Height(2)).Label(msg.Searching())
 	})
@@ -32,7 +32,7 @@ func (a *app) searchPage() {
 				p = append(p, e.Source+": "+e.Err.Error())
 			}
 			return msg.SourcesFailed(strings.Join(p, "; "))
-		}).Style(small, s.TextColor(s.Palette.Warning), s.Padding(6, 14), s.Wrap(true))
+		}).Style(small, s.TextColor(s.Palette.Warning), s.Padding(6, 18), s.Wrap(true))
 	})
 	ui.Show(func() bool { return len(a.results.Get()) == 0 }, func() {
 		ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.Padding(24)).Children(func() {
@@ -54,7 +54,7 @@ func (a *app) searchPage() {
 }
 
 func (a *app) resultRow(r search.Result, row ui.ListRow) {
-	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(12), s.Padding(7, 14)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(12), s.Padding(9, 18)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.Width(0), s.Gap(3)).Children(func() {
 			ui.Text(r.Title).Style(nameSt, s.Grow(0), s.Width(s.Fill))
 			var meta []string

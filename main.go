@@ -83,7 +83,11 @@ func main() {
 			MinWidth:  760,
 			MinHeight: 480,
 			StateKey:  "main",
-			Content:   ui.View(a.view),
+			// The toolbar of each page is the title bar, the window's
+			// controls centered in its height (minBar).
+			TitleBarStyle:        mygo.TitleBarHidden,
+			TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
+			Content:              ui.View(a.view),
 		})
 		win.OnClosed(func() { win = nil })
 	}

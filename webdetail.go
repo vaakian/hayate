@@ -23,14 +23,14 @@ const mapCells = 120
 // webDetail is the pane under the list for a web download.
 func (a *app) webDetail() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Tabs(a.tab, msg.TabGeneral(), msg.TabConnections()).Style(s.Padding(6, 12, 0, 12))
+		ui.Tabs(a.tab, msg.TabGeneral(), msg.TabConnections()).Style(s.Padding(8, 14, 0, 14))
 		ui.TabPanels(a.tab, a.webGeneralTab, a.connectionsTab)
 	})
 }
 
 func (a *app) webGeneralTab() {
 	ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
-		ui.Column().Style(s.Gap(7), s.Padding(12, 16)).Children(func() {
+		ui.Column().Style(s.Gap(7), s.Padding(14, 18)).Children(func() {
 			field(msg.FieldName(), func() string { return a.cur().Name })
 			field(msg.FieldStatus(), func() string { return statusName(a.cur()) })
 			field(msg.FieldProgress(), func() string {
@@ -149,7 +149,7 @@ func (a *app) connectionsTab() {
 		return string(x) == string(y)
 	})
 	ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
-		ui.Column().Style(s.Gap(10), s.Padding(12, 16)).Children(func() {
+		ui.Column().Style(s.Gap(10), s.Padding(14, 18)).Children(func() {
 			ui.Text(func() string {
 				st := a.conn.Get()
 				live := 0
