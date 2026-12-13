@@ -7,16 +7,21 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vaakian/hayate/internal/control"
 	"github.com/vaakian/hayate/internal/engine"
 	msg "github.com/vaakian/hayate/locales"
 )
@@ -31,6 +36,9 @@ func main() {
 	}
 	home, _ := os.UserHomeDir()
 	store, err := engine.OpenStore(dataDir, engine.DefaultSettings(filepath.Join(home, "Downloads")))
+	if errors.Is(err, engine.ErrLocked) {
+		log.Fatal("Hayate is running already")
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -38,9 +46,21 @@ func main() {
 	eng := engine.New(store, logf)
 	a := newApp(eng)
 
+	// Launched for the command line or an agent: the menu bar only, until a
+	// window is asked for.
+	background := slices.Contains(os.Args[1:], "--background")
+	if background {
+		app.SetActivationPolicy(mygo.ActivationPolicyAccessory)
+	}
+
 	var win *mygo.Window
 	var tray *mygo.Tray
+	var ctl *control.Server
 	openWindow := func() {
+		if background {
+			background = false
+			app.SetActivationPolicy(mygo.ActivationPolicyRegular)
+		}
 		if win != nil {
 			win.Show()
 			win.Focus()
@@ -120,6 +140,11 @@ func main() {
 		if err := eng.Start(); err != nil {
 			mygo.Dialog.Error("Hayate", err.Error())
 		}
+		// The command line and agents talk to the engine through here.
+		ctl, err = control.Serve(control.DefaultSocket(), eng, app.Version())
+		if err != nil {
+			fmt.Fprintf(logf, "%s control: %v\n", time.Now().Format(time.RFC3339), err)
+		}
 		app.SetMenu(menu(a, openWindow))
 		mygo.Network.OnChanged(func(mygo.NetworkStatus) { eng.Nudge() })
 		// After sleep the network may be another: look again.
@@ -132,11 +157,16 @@ func main() {
 			Title:           "↓   0K ↑   0K",
 			Menu:            trayMenu(a, openWindow),
 		})
-		openWindow()
+		if !background {
+			openWindow()
+		}
 	})
 	app.OnWillQuit(func(*mygo.QuitEvent) {
 		if release != nil {
 			release()
+		}
+		if ctl != nil {
+			ctl.Close()
 		}
 		eng.Close()
 	})

@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vaakian/hayate/internal/control"
 	"github.com/vaakian/hayate/internal/engine"
 	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/netenv"
@@ -340,7 +341,7 @@ func TestWebTaskRowAndDetail(t *testing.T) {
 }
 
 func TestLinks(t *testing.T) {
-	got := links("  https://a/x \n\nhayate://add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Aab&url=https%3A%2F%2Fb%2Fy\n/tmp/z.torrent")
+	got := control.Links("  https://a/x \n\nhayate://add?url=magnet%3A%3Fxt%3Durn%3Abtih%3Aab&url=https%3A%2F%2Fb%2Fy\n/tmp/z.torrent")
 	want := []string{"https://a/x", "magnet:?xt=urn:btih:ab", "https://b/y", "/tmp/z.torrent"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("%q", got)

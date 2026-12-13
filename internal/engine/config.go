@@ -70,6 +70,9 @@ type Settings struct {
 	WatchClipboard bool `json:"watchClipboard,omitempty"`
 	// KeepAwake stops the Mac sleeping while something downloads.
 	KeepAwake bool `json:"keepAwake"`
+	// AgentsMayDelete lets AI agents delete downloaded files, not just
+	// remove downloads from the list.
+	AgentsMayDelete bool `json:"agentsMayDelete,omitempty"`
 }
 
 // Active is how many web downloads run at once.

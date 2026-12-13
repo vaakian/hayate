@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vaakian/hayate/internal/control"
 	"github.com/vaakian/hayate/internal/engine"
 	"github.com/vaakian/hayate/internal/search"
 	msg "github.com/vaakian/hayate/locales"
@@ -37,7 +38,7 @@ func (a *app) addInputWith(text string, o engine.AddOptions) {
 	added, failed := 0, 0
 	var lastErr error
 	var later []string
-	for _, line := range links(text) {
+	for _, line := range control.Links(text) {
 		var err error
 		switch {
 		case strings.HasPrefix(strings.ToLower(line), "magnet:"):
@@ -70,32 +71,6 @@ func (a *app) addInputWith(text string, o engine.AddOptions) {
 		a.toastErr(lastErr.Error())
 	}
 	a.poke()
-}
-
-// links splits text into what to add, one per line, unwrapping
-// hayate://add?url=… links.
-func links(text string) []string {
-	var out []string
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if strings.HasPrefix(strings.ToLower(line), "hayate:") {
-			u, err := url.Parse(line)
-			if err != nil {
-				continue
-			}
-			for _, v := range u.Query()["url"] {
-				if v = strings.TrimSpace(v); v != "" {
-					out = append(out, v)
-				}
-			}
-			continue
-		}
-		out = append(out, line)
-	}
-	return out
 }
 
 // addURLs adds web links off the main thread, in order: one may be a

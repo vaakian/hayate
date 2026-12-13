@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/vaakian/hayate/internal/control"
 	"github.com/vaakian/hayate/internal/engine"
 	"github.com/vaakian/hayate/internal/httpdl"
 	"github.com/vaakian/hayate/internal/netenv"
@@ -85,7 +86,7 @@ func (a *app) openAdd() {
 
 // isLink tells whether text is one or more links this can download.
 func isLink(text string) bool {
-	ls := links(text)
+	ls := control.Links(text)
 	if len(ls) == 0 || len(ls) > 200 {
 		return false
 	}
