@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0
+
+- The `hayate` command: `get` (download, show progress, print the path), `add` (links, magnets, `.torrent` files, or links on stdin), `ls`, `info`, `wait`, `pause`, `resume`, `rm`, `set`, `files`, `open`, `reveal`, `limit`, `search`, `status`, `net`, `reprobe`, `settings`. It starts Hayate in the menu bar when needed, takes ID prefixes, prints JSON on request, and its exit codes tell failures, timeouts and missing downloads apart.
+- `hayate mcp`, a Model Context Protocol server with eleven tools for AI agents, with progress while waiting. Agents save only in the home folder or on a volume, and delete files only if allowed.
+- A CLI & AI settings tab: install the command, copy the Claude Code command or the MCP configuration, allow agents to delete files.
+- A control API on a Unix socket open to the user only.
+- Torrents are added with their options at once, so a torrent added paused never starts.
+- Finishing and seed limits act with no window open; one Hayate at a time per data folder.
+
 ## v0.2.0
 
 - Web downloads (http, https) over up to 32 connections, with work stealing, slow-connection replacement, resume across quits and crashes, retries honouring `Retry-After`, checksums and custom headers.

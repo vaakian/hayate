@@ -40,7 +40,7 @@ type Options struct {
 
 // UserAgent is sent unless the download sets its own. Mirrors that turn
 // away browsers' agents without a browser's other headers serve it.
-var UserAgent = "Hayate/0.2"
+var UserAgent = "Hayate/0.3"
 
 // DefaultConnections is the connections a download opens unless told.
 const DefaultConnections = 8

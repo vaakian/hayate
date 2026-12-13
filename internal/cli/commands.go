@@ -127,7 +127,7 @@ func (f *addFlags) request(c *ctx, args []string) (control.AddRequest, error) {
 				return req, err
 			}
 			if _, err := os.Stat(a); err != nil {
-				return req, fmt.Errorf("%s: not a link, and no such file", a)
+				return req, fmt.Errorf("%s: not a link, and no such file (to follow a download, use hayate wait ID)", a)
 			}
 		}
 		req.Sources = append(req.Sources, a)

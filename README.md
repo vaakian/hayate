@@ -66,7 +66,46 @@ Germany at **~48 MB/s** — through the direct paths, the VPN dropped for being 
 - Search: your Torznab indexers (Jackett, Prowlarr) and the Internet Archive, all at once
 - Menu bar speed, Dock badge, notifications, pause/resume, file selection, seeding ratio limit
 - Keeps the Mac awake while downloading, and probes the network again after sleep
+- **Command line and AI agents**: the `hayate` command, and an MCP server (below)
 - English and 简体中文
+
+## Command line
+
+The app's binary is also the `hayate` command. Link it into your PATH from **Settings → CLI & AI → Install the hayate Command**, or:
+
+```sh
+/Applications/Hayate.app/Contents/MacOS/Hayate install
+```
+
+```sh
+hayate get https://cdimage.debian.org/…/debian.iso     # download, show progress, print the path
+hayate get -c 16 -l 20M --checksum sha256:… URL        # 16 connections, 20 MB/s, verified
+hayate add 'magnet:?xt=…' --paused                     # prints the ID
+hayate files 3f2a --only 0,4-6 && hayate resume 3f2a   # choose a torrent's files
+hayate set 3f2a --sequential --seed none               # watch while it comes, don't seed
+hayate ls -s active          hayate info 3f2a          hayate wait 3f2a
+hayate search --add 1 'big buck bunny'
+hayate limit 5M 1M           hayate net                hayate settings mode=direct
+cat links.txt | hayate add -
+```
+
+Commands start Hayate in the menu bar when it isn't running. IDs can be shortened to any unique prefix, read commands take `--json`, and `hayate help <command>` lists a command's flags. Exit codes: 0 ok, 1 failed, 2 usage, 3 not running, 4 no such download, 5 timed out, 130 interrupted (the download goes on in the app). `go install github.com/vaakian/hayate/cmd/hayate@latest` builds the command alone.
+
+## AI agents
+
+`hayate mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io) on stdio, so agents can add, follow and manage downloads, choose torrent files, search, and read the network. For Claude Code:
+
+```sh
+claude mcp add --scope user hayate -- /Applications/Hayate.app/Contents/MacOS/Hayate mcp
+```
+
+Other clients take `{"mcpServers": {"hayate": {"command": "/Applications/Hayate.app/Contents/MacOS/Hayate", "args": ["mcp"]}}}`. Settings → CLI & AI copies both.
+
+Tools: `add_downloads`, `list_downloads`, `get_download`, `wait_for_downloads`, `set_downloads_state`, `set_download_options`, `remove_downloads`, `search_torrents`, `network_status`, `get_settings`, `update_settings`.
+
+Agents save only in your home folder or on a volume, outside `~/Library`. They can't change the download folder, and they delete downloaded files only if **Let agents delete downloaded files** is on in Settings.
+
+Both talk to the app through `~/Library/Application Support/Hayate/hayate.sock`, open to your user only: JSON over HTTP, versioned under `/v1` (see `internal/control`).
 
 ## Install
 
