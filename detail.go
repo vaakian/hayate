@@ -40,7 +40,7 @@ func (a *app) detail() {
 // torrentDetail is the pane under the list for a torrent.
 func (a *app) torrentDetail() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Tabs(a.tab, msg.TabGeneral(), msg.TabPeers(), msg.TabFiles(), msg.TabTrackers()).Style(s.Padding(6, 12, 0, 12))
+		ui.Tabs(a.tab, msg.TabGeneral(), msg.TabPeers(), msg.TabFiles(), msg.TabTrackers()).Style(s.Padding(8, 14, 0, 14))
 		ui.TabPanels(a.tab, a.generalTab, a.peersTab, a.filesTab, a.trackersTab)
 	})
 }
@@ -49,7 +49,7 @@ func (a *app) cur() engine.TaskStats { return a.stat(a.selected.Get()) }
 
 func (a *app) generalTab() {
 	ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
-		ui.Column().Style(s.Gap(7), s.Padding(12, 16)).Children(func() {
+		ui.Column().Style(s.Gap(7), s.Padding(14, 18)).Children(func() {
 			field(msg.FieldName(), func() string { return a.cur().Name })
 			field(msg.FieldStatus(), func() string { return statusName(a.cur()) })
 			field(msg.FieldProgress(), func() string {

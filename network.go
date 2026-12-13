@@ -49,16 +49,14 @@ func (a *app) networkPage() {
 		a.eng.SetSettings(st)
 		a.poke()
 	})
-	ui.Row().Style(toolbarSt).Children(func() {
-		ui.Text(msg.PageNetwork()).Style(heading, s.PaddingLeft(4))
+	a.titleBar(msg.PageNetwork, func() {
 		ui.Spacer()
 		ui.Segmented(mode, msg.ModeAuto(), msg.ModeDirect(), msg.ModeSystem(), msg.ModeProxy()).Label(msg.RouteMode())
 		button(icRefresh, msg.Reprobe(), func() { a.eng.Reprobe(); a.poke() }).
-			Disabled(func() bool { return a.net.Get().snap.Probing })
+			Disabled(func() bool { return a.net.Get().snap.Probing }).Style(s.MarginLeft(6))
 	})
-	ui.Divider()
 	ui.ScrollView().Style(s.Grow(1), s.Height(0)).Children(func() {
-		ui.Column().Style(s.Gap(12), s.Padding(14, 16)).Children(func() {
+		ui.Column().Style(s.Gap(12), s.Padding(16, 18), s.MaxWidth(920)).Children(func() {
 			ui.Dynamic(func() {
 				sn := a.net.Get().snap
 				if sn.Probing || sn.Decision.At.IsZero() {

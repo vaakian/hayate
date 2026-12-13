@@ -85,6 +85,10 @@ type counts struct{ all, downloading, seeding, done, paused int }
 type app struct {
 	eng Engine
 	c   *ui.Context
+	// bar is the room the window's controls take at the top; active
+	// whether the window takes the keyboard.
+	bar    ui.Reader[ui.TitleBar]
+	active ui.Reader[bool]
 
 	page     *ui.Signal[string]
 	selected *ui.Signal[string]
