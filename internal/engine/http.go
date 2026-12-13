@@ -102,6 +102,7 @@ func (e *Engine) httpPaths() []netenv.Path {
 // AddURL adds a link: a magnet, a .torrent file or anything else on a
 // web server. It returns the task's ID.
 func (e *Engine) AddURL(ctx context.Context, link string, o AddOptions) (string, error) {
+	defer e.changed()
 	link = strings.TrimSpace(link)
 	if strings.HasPrefix(strings.ToLower(link), "magnet:") {
 		return e.AddMagnetWith(link, o)
@@ -111,11 +112,7 @@ func (e *Engine) AddURL(ctx context.Context, link string, o AddOptions) (string,
 		return "", errors.New("not a link this can download")
 	}
 	if strings.HasSuffix(strings.ToLower(u.Path), ".torrent") {
-		id, err := e.AddTorrentURL(ctx, link, o.Dir)
-		if err == nil {
-			e.SetTaskOptions(id, o)
-		}
-		return id, err
+		return e.addTorrentURL(ctx, link, o)
 	}
 	st := e.store.Get().Settings
 	dir := o.Dir
@@ -148,22 +145,11 @@ func (e *Engine) AddURL(ctx context.Context, link string, o AddOptions) (string,
 	return e.hd.Add(httpdl.Spec{ID: id, URL: link, Dir: dir, Name: rec.Name, Opts: opts, Paused: o.Paused})
 }
 
-// AddMagnetWith adds a magnet link with the user's choices.
-func (e *Engine) AddMagnetWith(uri string, o AddOptions) (string, error) {
-	id, err := e.AddMagnet(uri, o.Dir)
-	if err != nil {
-		return id, err
-	}
-	e.SetTaskOptions(id, o)
-	if o.Paused {
-		e.SetPaused(id, true)
-	}
-	return id, nil
-}
 
 // SetTaskOptions sets a task's own speed limit and, for torrents, its
 // order and seeding.
 func (e *Engine) SetTaskOptions(id string, o AddOptions) {
+	defer e.changed()
 	if httpdl.IsID(id) {
 		e.hd.SetOptions(id, httpdl.Options{Connections: o.HTTP.Connections, LimitKBps: o.LimitKBps})
 		e.store.Task(id, func(r *TaskRecord) {
@@ -221,27 +207,29 @@ func (e *Engine) applyTaskLimits(k *task) {
 // httpTorrent hands a web download that turned out to be a .torrent to
 // the torrent side.
 func (e *Engine) httpTorrent(id, link string) {
+	defer e.changed()
 	go func() {
 		var o AddOptions
 		for _, r := range e.store.Get().Tasks {
 			if r.ID == id {
-				o.Dir = r.Dir
+				o.Dir, o.Paused = r.Dir, r.Paused
 			}
 		}
 		e.removeHTTP(id, false)
 		ctx, cancel := context.WithTimeout(e.ctx, time.Minute)
 		defer cancel()
-		if _, err := e.AddTorrentURL(ctx, link, o.Dir); err != nil && !errors.Is(err, ErrExists) {
+		if _, err := e.addTorrentURL(ctx, link, o); err != nil && !errors.Is(err, ErrExists) {
 			e.setErr("torrent from " + link + ": " + err.Error())
 		}
 	}()
 }
 
 func (e *Engine) httpDone(id, file string) {
+	defer e.changed()
 	now := time.Now()
 	e.store.Task(id, func(r *TaskRecord) { r.DoneAt, r.File, r.Name = now, file, filepath.Base(file) })
 	e.mu.Lock()
-	e.done = append(e.done, filepath.Base(file))
+	e.finish(filepath.Base(file))
 	e.mu.Unlock()
 }
 
@@ -326,4 +314,27 @@ func Folder(name string) string {
 		return "Programs"
 	}
 	return "Other"
+}
+
+// Add adds anything: a magnet, a web link (a .torrent on a web server
+// becomes a torrent) or a .torrent file on this Mac, given as a path or a
+// file:// URL. A torrent the engine has already returns its ID with
+// ErrExists.
+func (e *Engine) Add(ctx context.Context, src string, o AddOptions) (string, error) {
+	src = strings.TrimSpace(src)
+	lower := strings.ToLower(src)
+	switch {
+	case strings.HasPrefix(lower, "magnet:"), strings.HasPrefix(lower, "http://"), strings.HasPrefix(lower, "https://"):
+		return e.AddURL(ctx, src, o)
+	case strings.HasPrefix(lower, "file://"):
+		u, err := url.Parse(src)
+		if err != nil {
+			return "", err
+		}
+		src = u.Path
+	}
+	if !filepath.IsAbs(src) {
+		return "", fmt.Errorf("%q is not a link, a magnet or a .torrent file's full path", src)
+	}
+	return e.AddTorrentFileWith(src, o)
 }

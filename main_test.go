@@ -89,6 +89,13 @@ func (f *fakeEngine) AddTorrentFile(path, dir string) (string, error) {
 	f.files = append(f.files, path)
 	return "id", nil
 }
+func (f *fakeEngine) AddTorrentFileWith(path string, o engine.AddOptions) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.files = append(f.files, path)
+	f.opts = append(f.opts, o)
+	return "id", nil
+}
 func (f *fakeEngine) AddTorrentURL(context.Context, string, string) (string, error) { return "id", nil }
 func (f *fakeEngine) AddURL(_ context.Context, link string, o engine.AddOptions) (string, error) {
 	f.mu.Lock()

@@ -21,6 +21,7 @@ type Engine interface {
 	Finished() []string
 	AddMagnet(uri, dir string) (string, error)
 	AddTorrentFile(path, dir string) (string, error)
+	AddTorrentFileWith(path string, o engine.AddOptions) (string, error)
 	AddTorrentURL(ctx context.Context, link, dir string) (string, error)
 	AddURL(ctx context.Context, link string, o engine.AddOptions) (string, error)
 	SetTaskOptions(id string, o engine.AddOptions)

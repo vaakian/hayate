@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/anacrolix/torrent"
@@ -175,6 +176,12 @@ type Engine struct {
 	done      []string // tasks that finished since the last Finished call
 	history   []RouteEvent
 
+	// The last measurement, which Sample hands out while it's fresh.
+	sampleMu sync.Mutex
+	last     *Snapshot
+	lastAt   time.Time
+	dirty    atomic.Bool // a task was added, removed or changed since
+
 	hd                 *httpdl.Downloader
 	downLimit, upLimit *rate.Limiter // shared by everything, changed in place
 
@@ -261,6 +268,10 @@ func (e *Engine) run() {
 	watch := time.NewTicker(5 * time.Second)
 	tune := time.NewTicker(10 * time.Second)
 	reprobe := time.NewTicker(30 * time.Minute)
+	// Measure even when no window does: finishing and seed ratios act on
+	// measurements.
+	sample := time.NewTicker(time.Second)
+	defer sample.Stop()
 	defer watch.Stop()
 	defer tune.Stop()
 	defer reprobe.Stop()
@@ -276,6 +287,8 @@ func (e *Engine) run() {
 			e.Reprobe()
 		case <-tune.C:
 			e.tune()
+		case <-sample.C:
+			e.Sample()
 		}
 	}
 }
@@ -575,16 +588,25 @@ func (e *Engine) applyFiles(k *task) {
 // AddMagnet adds a magnet link and saves into dir (the default folder when
 // empty). It returns the task's ID.
 func (e *Engine) AddMagnet(uri, dir string) (string, error) {
+	return e.AddMagnetWith(uri, AddOptions{Dir: dir})
+}
+
+// AddMagnetWith adds a magnet link with the user's choices.
+func (e *Engine) AddMagnetWith(uri string, o AddOptions) (string, error) {
 	spec, err := torrent.TorrentSpecFromMagnetUri(strings.TrimSpace(uri))
 	if err != nil {
 		return "", fmt.Errorf("not a magnet link: %w", err)
 	}
-	name := spec.DisplayName
-	return e.add(spec.InfoHash.HexString(), name, strings.TrimSpace(uri), dir)
+	return e.add(spec.InfoHash.HexString(), spec.DisplayName, strings.TrimSpace(uri), o)
 }
 
 // AddTorrentFile adds a .torrent file.
 func (e *Engine) AddTorrentFile(path, dir string) (string, error) {
+	return e.AddTorrentFileWith(path, AddOptions{Dir: dir})
+}
+
+// AddTorrentFileWith adds a .torrent file with the user's choices.
+func (e *Engine) AddTorrentFileWith(path string, o AddOptions) (string, error) {
 	mi, err := metainfo.LoadFromFile(path)
 	if err != nil {
 		return "", fmt.Errorf("not a torrent file: %w", err)
@@ -606,7 +628,7 @@ func (e *Engine) AddTorrentFile(path, dir string) (string, error) {
 			return "", werr
 		}
 	}
-	return e.add(id, info.BestName(), "", dir)
+	return e.add(id, info.BestName(), "", o)
 }
 
 // HTTPClient makes a client on the route trackers take, falling back to
@@ -627,6 +649,10 @@ func (e *Engine) HTTPClient(timeout time.Duration) *http.Client {
 // AddTorrentURL downloads a .torrent file (or follows a redirect to a
 // magnet link) and adds it.
 func (e *Engine) AddTorrentURL(ctx context.Context, link, dir string) (string, error) {
+	return e.addTorrentURL(ctx, link, AddOptions{Dir: dir})
+}
+
+func (e *Engine) addTorrentURL(ctx context.Context, link string, o AddOptions) (string, error) {
 	hc := e.HTTPClient(30 * time.Second)
 	magnet := ""
 	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
@@ -648,7 +674,7 @@ func (e *Engine) AddTorrentURL(ctx context.Context, link, dir string) (string, e
 		if resp != nil {
 			resp.Body.Close()
 		}
-		return e.AddMagnet(magnet, dir)
+		return e.AddMagnetWith(magnet, o)
 	}
 	if err != nil {
 		return "", err
@@ -667,13 +693,17 @@ func (e *Engine) AddTorrentURL(ctx context.Context, link, dir string) (string, e
 	if err != nil {
 		return "", err
 	}
-	return e.AddTorrentFile(f.Name(), dir)
+	return e.AddTorrentFileWith(f.Name(), o)
 }
 
 // ErrExists is returned for a torrent the engine has already.
 var ErrExists = errors.New("already added")
 
-func (e *Engine) add(id, name, magnet, dir string) (string, error) {
+// add adds a torrent with the user's choices, which an existing one
+// keeps its own of.
+func (e *Engine) add(id, name, magnet string, o AddOptions) (string, error) {
+	defer e.changed()
+	dir := o.Dir
 	if dir == "" {
 		dir = e.store.Get().Settings.DownloadDir
 	}
@@ -688,7 +718,8 @@ func (e *Engine) add(id, name, magnet, dir string) (string, error) {
 	if name == "" {
 		name = id
 	}
-	rec := TaskRecord{ID: id, Name: name, Magnet: magnet, Dir: dir, AddedAt: time.Now()}
+	rec := TaskRecord{ID: id, Name: name, Magnet: magnet, Dir: dir, AddedAt: time.Now(),
+		Paused: o.Paused, Sequential: o.Sequential, LimitKBps: o.LimitKBps, SeedRatio: o.SeedRatio}
 	k := &task{rec: rec, seen: map[string]time.Time{}, trackers: map[string]TrackerInfo{}}
 	e.tasks[id] = k
 	e.order = append(e.order, id)
@@ -699,6 +730,7 @@ func (e *Engine) add(id, name, magnet, dir string) (string, error) {
 
 // SetPaused pauses or resumes a task.
 func (e *Engine) SetPaused(id string, paused bool) {
+	defer e.changed()
 	if httpdl.IsID(id) {
 		e.hd.SetPaused(id, paused)
 		e.store.Task(id, func(r *TaskRecord) { r.Paused = paused })
@@ -731,6 +763,7 @@ func (e *Engine) SetPaused(id string, paused bool) {
 
 // Remove drops a task, and its files when deleteFiles.
 func (e *Engine) Remove(id string, deleteFiles bool) error {
+	defer e.changed()
 	if httpdl.IsID(id) {
 		e.removeHTTP(id, deleteFiles)
 		return nil
@@ -778,6 +811,7 @@ func removeUnder(dir, name string) error {
 
 // SetFileWanted chooses whether to download a file.
 func (e *Engine) SetFileWanted(id string, index int, wanted bool) {
+	defer e.changed()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	k := e.tasks[id]
@@ -902,6 +936,15 @@ func (e *Engine) Trackers(id string) []TrackerInfo {
 	return out
 }
 
+// finish queues a finished task's name for Finished, keeping the last
+// few when nobody asks. Call with e.mu held.
+func (e *Engine) finish(name string) {
+	e.done = append(e.done, name)
+	if n := len(e.done); n > 20 {
+		e.done = slices.Clone(e.done[n-20:])
+	}
+}
+
 // Finished returns the names of tasks that finished since the last call.
 func (e *Engine) Finished() []string {
 	e.mu.Lock()
@@ -911,9 +954,27 @@ func (e *Engine) Finished() []string {
 	return d
 }
 
-// Sample measures every task now. Call it about once a second, from one
-// goroutine.
+// Sample is every task now. Any goroutine may call it: it measures at
+// most twice a second, sooner after a change, and otherwise hands out the
+// last measurement.
 func (e *Engine) Sample() Snapshot {
+	e.sampleMu.Lock()
+	defer e.sampleMu.Unlock()
+	if e.last == nil || time.Since(e.lastAt) >= 500*time.Millisecond || e.dirty.Swap(false) {
+		snap := e.measure()
+		e.last, e.lastAt = &snap, time.Now()
+	}
+	snap := *e.last
+	snap.Tasks = slices.Clone(snap.Tasks)
+	snap.History = slices.Clone(snap.History)
+	return snap
+}
+
+// changed makes the next Sample measure.
+func (e *Engine) changed() { e.dirty.Store(true) }
+
+// measure measures every task now.
+func (e *Engine) measure() Snapshot {
 	now := time.Now()
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -981,7 +1042,7 @@ func (e *Engine) status(k *task, ts TaskStats, st Settings) Status {
 	if k.rec.DoneAt.IsZero() {
 		k.rec.DoneAt = time.Now()
 		e.store.Task(k.rec.ID, func(r *TaskRecord) { r.DoneAt = k.rec.DoneAt })
-		e.done = append(e.done, ts.Name)
+		e.finish(ts.Name)
 	}
 	seeding := st.Seed && !k.rec.Paused
 	if k.rec.SeedRatio != nil {
@@ -1133,5 +1194,5 @@ func (e *Engine) Close() {
 	if e.pc != nil {
 		e.pc.Close()
 	}
-	e.store.Flush()
+	e.store.Close()
 }

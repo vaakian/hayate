@@ -2,10 +2,12 @@ package engine
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/vaakian/hayate/internal/httpdl"
@@ -54,14 +56,30 @@ type Store struct {
 	path  string
 	state State
 	timer *time.Timer
+	lock  *os.File
 }
+
+// ErrLocked is returned by OpenStore when another process has the store:
+// Hayate is running already.
+var ErrLocked = errors.New("another Hayate has this data folder")
 
 // OpenStore reads dir/state.json, or starts with defaults.
 func OpenStore(dir string, defaults Settings) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "torrents"), 0o755); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "state.json"), state: State{Settings: defaults}}
+	// One engine per folder: two would overwrite each other's state and
+	// fight over the piece database and the listening port. The lock goes
+	// with the process.
+	lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		lock.Close()
+		return nil, ErrLocked
+	}
+	s := &Store{path: filepath.Join(dir, "state.json"), state: State{Settings: defaults}, lock: lock}
 	if b, err := os.ReadFile(s.path); err == nil {
 		if err := json.Unmarshal(b, &s.state); err != nil {
 			// Keep the broken file for the user and start afresh.
@@ -76,6 +94,18 @@ func OpenStore(dir string, defaults Settings) (*Store, error) {
 		s.state.Settings.Mode = defaults.Mode
 	}
 	return s, nil
+}
+
+// Close writes the state and lets another process open the store.
+func (s *Store) Close() error {
+	err := s.Flush()
+	s.mu.Lock()
+	if s.lock != nil {
+		s.lock.Close()
+		s.lock = nil
+	}
+	s.mu.Unlock()
+	return err
 }
 
 // Dir is where the store keeps its files.

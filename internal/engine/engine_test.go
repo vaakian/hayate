@@ -169,7 +169,10 @@ func TestStoreRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := OpenStore(dir, DefaultSettings("/tmp/dl"))
 	s.Update(func(st *State) { st.Tasks = append(st.Tasks, TaskRecord{ID: "ab", Name: "x", Skip: []int{2}}) })
-	if err := s.Flush(); err != nil {
+	if _, err := OpenStore(dir, DefaultSettings("/tmp/dl")); err != ErrLocked {
+		t.Fatalf("second open: %v, want ErrLocked", err)
+	}
+	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
 	s2, _ := OpenStore(dir, DefaultSettings("/elsewhere"))

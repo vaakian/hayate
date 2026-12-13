@@ -39,21 +39,14 @@ func (a *app) addInputWith(text string, o engine.AddOptions) {
 	var later []string
 	for _, line := range links(text) {
 		var err error
-		var id string
 		switch {
 		case strings.HasPrefix(strings.ToLower(line), "magnet:"):
-			id, err = a.eng.AddURL(context.Background(), line, o)
+			_, err = a.eng.AddURL(context.Background(), line, o)
 		case strings.HasPrefix(line, "http://") || strings.HasPrefix(line, "https://"):
 			later = append(later, line)
 			continue
 		case strings.HasSuffix(strings.ToLower(line), ".torrent"):
-			id, err = a.eng.AddTorrentFile(strings.TrimPrefix(line, "file://"), o.Dir)
-			if err == nil {
-				a.eng.SetTaskOptions(id, o)
-				if o.Paused {
-					a.eng.SetPaused(id, true)
-				}
-			}
+			_, err = a.eng.AddTorrentFileWith(strings.TrimPrefix(line, "file://"), o)
 		default:
 			err = errors.New(msg.NotALink(line))
 		}
@@ -226,19 +219,6 @@ func (a *app) finished(name string) {
 	a.notify(msg.FinishedTitle(), name)
 }
 
-// providers are the search sources the settings name.
-func providers(st engine.Settings) []search.Provider {
-	var out []search.Provider
-	for _, ix := range st.Indexers {
-		if ix.URL != "" {
-			out = append(out, search.Torznab{Label: ix.Name, URL: ix.URL, APIKey: ix.APIKey})
-		}
-	}
-	if st.Archive {
-		out = append(out, search.Archive{})
-	}
-	return out
-}
 
 // runSearch searches every source off the main thread.
 func (a *app) runSearch() {
@@ -246,7 +226,7 @@ func (a *app) runSearch() {
 	if q == "" {
 		return
 	}
-	ps := providers(a.eng.Settings())
+	ps := engine.Providers(a.eng.Settings())
 	if len(ps) == 0 {
 		a.toastErr(msg.NoSources())
 		return
