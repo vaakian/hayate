@@ -145,7 +145,6 @@ func (e *Engine) AddURL(ctx context.Context, link string, o AddOptions) (string,
 	return e.hd.Add(httpdl.Spec{ID: id, URL: link, Dir: dir, Name: rec.Name, Opts: opts, Paused: o.Paused})
 }
 
-
 // SetTaskOptions sets a task's own speed limit and, for torrents, its
 // order and seeding.
 func (e *Engine) SetTaskOptions(id string, o AddOptions) {

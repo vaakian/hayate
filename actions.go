@@ -219,7 +219,6 @@ func (a *app) finished(name string) {
 	a.notify(msg.FinishedTitle(), name)
 }
 
-
 // runSearch searches every source off the main thread.
 func (a *app) runSearch() {
 	q := strings.TrimSpace(a.searchQuery.Peek())
